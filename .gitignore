@@ -1,0 +1,7 @@
+dados/
+resultados/
+resultados_teste/
+__pycache__/
+*.egg-info/
+.venv/
+.ipynb_checkpoints/

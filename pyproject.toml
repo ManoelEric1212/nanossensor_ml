@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanossensor"
+version = "1.0.0"
+description = "FDTD + aprendizado de máquina para nanossensores plasmônicos (Etapas A, B e C)"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "pandas>=2.0", "scipy>=1.10", "scikit-learn>=1.3", "matplotlib>=3.7", "pyyaml>=6.0", "jinja2>=3.0"]
+
+[project.optional-dependencies]
+drive = ["gdown>=5.0"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+nanossensor = "nanossensor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

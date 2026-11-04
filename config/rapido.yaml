@@ -1,0 +1,22 @@
+# Execução rápida: 2 divisões, 60 árvores, MLP com 60 iterações, sem GP (~20–40 min).
+modo: rapido
+
+dados:
+  # local         -> o arquivo está em 'arquivo'
+  # drive_desktop -> Google Drive para computador sincronizado; informe a pasta local de _Datasets
+  # gdown         -> download automático pelo ID do arquivo (rode: nanossensor baixar-dados --config ...)
+  fonte: local
+  arquivo: dados/dataset_long_air.csv
+  pasta_drive_desktop: ""   # ex.: "G:/Meu Drive/project/Mestrado/Nano/_Datasets"
+  drive_id: ""              # ex.: "1AbC..." (trecho entre /d/ e /view no link de compartilhamento)
+
+saida: resultados
+semente: 42
+n_jobs: -1                  # -1 = todos os núcleos
+modelo_direto_adotado: MLP  # usado em 3.4, 3.5, Etapa C e teste externo
+modelo_direto_interp: MLP   # usado em 5.5
+
+executar: [todas]           # ou uma lista, ex.: ["3.2", "4.3", "4.7"]
+
+# Qualquer parâmetro do modo pode ser sobrescrito aqui:
+parametros: {}

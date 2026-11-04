@@ -1,0 +1,17 @@
+# Configuração mínima para conferir a instalação com a base sintética (alguns minutos).
+modo: rapido
+dados:
+  fonte: local
+  arquivo: dados/teste/dataset_long_air.csv
+saida: resultados_teste
+semente: 42
+modelo_direto_adotado: MLP
+executar: [todas]
+parametros:
+  ARVORES: 20
+  MLP_ITER: 30
+  SVR_MAX_LINHAS_DIRETO: 1500
+  N_PERMUTACOES: 2
+  CURVA_APRENDIZADO: [10]
+  NIVEIS_INTERP: [1.05]
+  C_POUCAS_GEOMETRIAS: [10]
