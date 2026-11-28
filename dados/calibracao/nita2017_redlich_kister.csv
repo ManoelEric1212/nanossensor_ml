@@ -1,0 +1,4 @@
+sistema,T_K,A0,A1,A2,A3,sigma,fonte
+gasolina+etanol,293.15,-0.0049,-0.0014,-0.0006,0.0022,0.0028,Nita et al. 2017 Tabela 4 (desvio Δn = phi1*phi2*sum Ak(2phi1-1)^k; phi1 = gasolina)
+gasolina+etanol,303.15,-0.0064,-0.0005,-0.0033,-0.0009,0.0014,Nita et al. 2017 Tabela 4
+gasolina+etanol,313.15,-0.0078,0.0002,-0.0060,-0.0045,0.0018,Nita et al. 2017 Tabela 4

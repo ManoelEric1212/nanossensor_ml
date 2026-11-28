@@ -1,4 +1,6 @@
-dados/
+dados/*
+!dados/calibracao/
+!dados/.gitkeep
 resultados/
 resultados_teste/
 __pycache__/

@@ -1,0 +1,20 @@
+amostra,etanol_pct_vol,indice,lambda_nm,temperatura_C,fonte,observacao
+gasolina (Brasil) + etanol,0,1.3983,589,ambiente,Aristilde et al. 2019 (Seção 2.1),gasolina brasileira usada no estudo
+gasolina (Brasil) + etanol,30,1.3862,589,ambiente,Aristilde et al. 2019 (Seção 2.1),
+gasolina (Brasil) + etanol,60,1.3746,589,ambiente,Aristilde et al. 2019 (Seção 2.1),
+etanol,100,1.3622,1550,,Rodríguez et al. 2014 (Seção 2; ref. 14),valor usado na simulação COMSOL
+gasolina,0,1.4223,1550,,Rodríguez et al. 2014 (Seção 2; ref. 14),valor usado na simulação COMSOL
+diesel,,1.444,,25,Rahad et al. 2023 Tabela 10,
+gasolina (petrol),0,1.427,,25,Rahad et al. 2023 Tabela 10,
+octano,,1.393,,25,Rahad et al. 2023 Tabela 10,
+etanol,100,1.362,,25,Rahad et al. 2023 Tabela 10,
+querosene,,1.464,,25,Rahad et al. 2023 Tabela 10,
+2.5-DMF,,1.450,,25,Rahad et al. 2023 Tabela 10,
+querosene,,1.4640,,25,Rahad et al. 2023 Tabela 11 (ref. 61),
+diesel puro,,1.4440,,25,Rahad et al. 2023 Tabela 11,
+diesel + 5% querosene,,1.4451,,25,Rahad et al. 2023 Tabela 11,
+diesel + 10% querosene,,1.4463,,25,Rahad et al. 2023 Tabela 11,
+querosene,,1.4644,,27,Rahad et al. 2023 Tabela 11,
+diesel puro,,1.4433,,27,Rahad et al. 2023 Tabela 11,
+diesel + 5% querosene,,1.4444,,27,Rahad et al. 2023 Tabela 11,
+diesel + 10% querosene,,1.4456,,27,Rahad et al. 2023 Tabela 11,

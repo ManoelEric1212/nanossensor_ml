@@ -1,0 +1,4 @@
+sistema,a,b,c,d,T_min_K,T_max_K,AAD_pct_max,lambda_nm,fonte
+gasolina+etanol,0.2108,0.0567,28.8530,1.9925,293.15,313.15,0.0275,589.3,Nita et al. 2017 Tabela 3 (Eq. 5: ln n = a + b*phi_gas + c/T + d*phi_gas/T)
+gasolina+isopropanol,0.2181,0.0487,29.7020,1.3130,293.15,313.15,0.0513,589.3,Nita et al. 2017 Tabela 3
+gasolina+n-butanol,0.2471,0.0329,28.9170,1.2178,293.15,313.15,0.0499,589.3,Nita et al. 2017 Tabela 3

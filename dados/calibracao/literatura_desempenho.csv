@@ -1,0 +1,7 @@
+sensor,fonte,faixa_etanol_pct,resolucao_etanol_pct,sensibilidade,resolucao_temperatura_C,observacao
+TFBG interrogada por FBGs (fibra),Aristilde et al. 2019,0-60,1.5 (1.25 calculada),(6.7±0.4)e-3 por % EtOH (tensão normalizada),0.5,medida por intensidade; compensação de temperatura com o modo de núcleo
+MMI em fibra sem núcleo (125 µm),Rodríguez et al. 2014,0-50,,0.208 nm por % EtOH,,resposta linear; ~23 °C
+MMI em fibra sem núcleo (90 µm),Rodríguez et al. 2014,0-50,,0.270 nm por % EtOH,,separação de fases acima de 4% de água desvia a resposta
+LPG em fibra,Falate et al. 2005 (citado por Aristilde),,~1,,,
+LPG + taper Mach-Zehnder,Osório et al. 2013 (citado por Aristilde),,0.06,,,
+MIM anel quadrado com grades (2D FEM),Rahad et al. 2023,,,3270.3 nm/RIU (modo 4; n≈1.01),1.159 nm/°C (etanol),geometria 2D diferente; referência de aplicação
