@@ -1,0 +1,21 @@
+{
+  "data": "2026-11-28T13:34:27",
+  "modo": "rapido",
+  "python": "3.12.3",
+  "numpy": "2.5.4",
+  "pandas": "3.1.1",
+  "scikit-learn": "1.9.1",
+  "base": "C:\\Users\\Manoel\\Desktop\\mestrado 2026\\Projeto\\Code\\nanossensor_ml\\dados\\dataset_long_air.csv",
+  "simulacoes_modelagem": 891,
+  "simulacoes_teste_externo": 12,
+  "integridade": {
+    "simulacoes_com_numero_de_lambda_diferente": 0,
+    "NaN_nos_sinais": 0,
+    "linhas_duplicadas": 0,
+    "max_residuo_ext_menos_scat_abs": 4.000000002057913e-08
+  },
+  "tempo_total_s": 29.6,
+  "tempos_s": {
+    "4.11 sinais mensuráveis": 29.6
+  }
+}

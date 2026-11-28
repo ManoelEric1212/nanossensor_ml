@@ -1,8 +1,8 @@
 dados/*
 !dados/calibracao/
 !dados/.gitkeep
-resultados/
-resultados_teste/
+/resultados/
+/resultados_teste/
 __pycache__/
 *.egg-info/
 .venv/
