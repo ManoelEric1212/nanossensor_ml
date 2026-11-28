@@ -71,6 +71,7 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 | `src/nanossensor/etapa_c.py` | seções 5.2 a 5.5 |
 | `src/nanossensor/teste_externo.py` | seção 6 |
 | `src/nanossensor/consolidacao.py` | seção 7 (tabela-mestra, LaTeX, hipóteses, registro) |
+| `src/nanossensor/relatorio.py` | seção 7.4: `relatorio_rodada.md` — síntese em português da rodada (o que foi feito/por que importa/o que mostra por seção, vereditos, comparação com a execução de referência) |
 | `src/nanossensor/pipeline.py` | ordem das seções e retomada |
 | `src/nanossensor/cli.py` | comandos `verificar`, `baixar-dados`, `secoes`, `rodar`, `base-sintetica` |
 | `src/nanossensor/sintetica.py` | base sintética para testes |

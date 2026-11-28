@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import sklearn
 
+from . import relatorio
 from .representacoes import SINAIS, NOME_PT, CURTO
 
 
@@ -85,4 +86,6 @@ def consolidar(ctx):
            "integridade": ctx.integridade, "tempo_total_s": round(sum(ctx.reg.tempos.values()), 1),
            "tempos_s": {k: round(v, 1) for k, v in ctx.reg.tempos.items()}}
     (ctx.saida / "registro_execucao.json").write_text(json.dumps(reg, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    caminho_md = relatorio.gerar(ctx, M, H)
+    print(f"Relatório da rodada: {caminho_md}")
     print(f"Resultados em: {ctx.saida}")
