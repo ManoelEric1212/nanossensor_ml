@@ -541,7 +541,25 @@ def _hipoteses(H: pd.DataFrame) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- comparação com referência
+def _sinais_mensuraveis(ctx, M: pd.DataFrame) -> str:
+    d = _secao(M, "4.11")
+    if not len(d):
+        return ""
+    prot = d[~d["protocolo"].astype(str).str.startswith("robustez")]
+    tab = prot.groupby(["representacao", "modelo", "protocolo"])["MAE"].mean().unstack("protocolo").reset_index()
+    return ("### Sinais mensuráveis (seção 4.11)\n\n"
+            "**O que foi feito:** o inverso foi treinado só com transmissão e/ou absorção/extinção, em versão bruta e "
+            "normalizada (cada curva dividida pelo seu máximo), nos protocolos geometria nova, índice novo e combinado.\n\n"
+            "**Por que importa:** são os sinais mais fáceis de medir; a versão normalizada imita uma medida sem "
+            "amplitude absoluta conhecida.\n\n" + _tabela_md(tab, 5) + "\n\n"
+            + _figura(ctx, "4_11_sinais_mensuraveis", "MAE por representação e protocolo"))
+
+
 def _comparacao_referencia(ctx, M: pd.DataFrame) -> str:
+    if ctx.cfg.get("campanha", "ar") != "ar":
+        return ("## Comparação com a execução de referência\n\n"
+                f"Campanha **{ctx.cfg.get('campanha')}**: os valores de referência do relatório técnico são da campanha "
+                "de ar (n_top 1,00–1,10) e não se aplicam aqui.")
     if ctx.cfg["modo"] != "rapido":
         return (
             "## Comparação com a execução de referência\n\n"
@@ -599,7 +617,7 @@ def gerar(ctx, M: pd.DataFrame, H: pd.DataFrame):
     """Monta o relatório da rodada e grava ``relatorio_rodada.md`` na pasta da rodada."""
     partes = [
         _cabecalho(ctx), _sobre(), _experimento(), _base_dados(ctx),
-        _etapa_a(ctx, M), _etapa_b(ctx, M), _etapa_c(ctx, M), _teste_externo(ctx, M),
+        _etapa_a(ctx, M), _etapa_b(ctx, M), _sinais_mensuraveis(ctx, M), _etapa_c(ctx, M), _teste_externo(ctx, M),
         _hipoteses(H), _comparacao_referencia(ctx, M), _arquivos(ctx),
     ]
     texto = "\n\n".join(p for p in partes if p)

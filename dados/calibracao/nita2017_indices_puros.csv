@@ -1,0 +1,5 @@
+substancia,indice,lambda_nm,temperatura_C,fonte,observacao
+gasolina_reformada_RON95,1.4520,589.3,20,Nita et al. 2017 Tabela 1,gasolina reformada específica do estudo; não é valor universal
+etanol,1.3624,589.3,20,Nita et al. 2017 Tabela 1,pureza 99.5%
+isopropanol,1.3766,589.3,20,Nita et al. 2017 Tabela 1,pureza 99.0%
+n-butanol,1.3991,589.3,20,Nita et al. 2017 Tabela 1,pureza 99.5%

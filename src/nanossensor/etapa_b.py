@@ -13,7 +13,7 @@ from sklearn.model_selection import GridSearchCV, GroupKFold
 
 from .modelos import modelo_inverso, modelos_inversos, GRADES_ANINHADA
 from .registro import metricas, Cronometro
-from .representacoes import construir_representacoes
+from .representacoes import construir_representacoes, SINAIS_MENSURAVEIS
 
 REPS_B = ["esp_5", "esp_3", "esp_ext", "esp_ext_dT", "esp_ext_scat", "carac_v1", "carac_v2", "picos_v1", "picos_v2", "so_geometria"]
 REPS_LOO = ["esp_5", "esp_3", "esp_ext_dT", "carac_v1", "carac_v2", "picos_v2"]
@@ -194,7 +194,7 @@ def secao_4_8(ctx):
                     te = d[np.abs(d["n_top"] - lv) < 1e-9]; tr = d[np.abs(d["n_top"] - lv) > 1e-9]
                     a, b = np.polyfit(tr["n_top"], tr[col], 1)
                     p = (te[col].to_numpy() - b) / a if abs(a) > 1e-9 else np.full(len(te), tr["n_top"].mean())
-                    prev.append(pd.DataFrame({"nivel_retirado": lv, "y_true": te["n_top"].to_numpy(), "y_pred": np.clip(p, .9, 1.2)}))
+                    prev.append(pd.DataFrame({"nivel_retirado": lv, "y_true": te["n_top"].to_numpy(), "y_pred": np.clip(p, ctx.NIVEIS.min() - 0.1, ctx.NIVEIS.max() + 0.1)}))
             out = pd.concat(prev); inter = _internos(ctx, out)
             ctx.reg.registrar("B", "4.8", "loo_nivel", f"calibracao_linear_{col.replace('ext_pico_', '')}", "linear_por_geometria", -1,
                               metricas(out["y_true"], out["y_pred"]), MAE_internos=mean_absolute_error(out.y_true[inter], out.y_pred[inter]))
@@ -266,3 +266,60 @@ def secao_4_10(ctx):
         for rep, dd in d.groupby("representacao"): ax.errorbar(dd["intensidade"], dd["mean"], dd["std"], fmt="o-", capsize=3, label=rep)
         ax.axhline(0.01, ls=":", c="k"); ax.set(title=tipo, xlabel="intensidade")
     axs[0].set_ylabel("MAE de $n_{top}$"); axs[0].legend(fontsize=8); plt.tight_layout(); ctx.reg.salvar_figura("4_10_robustez")
+
+
+def secao_4_11(ctx):
+    """4.11 — Sinais mensuráveis: o índice pode ser estimado só com transmissão e/ou absorção/extinção?
+
+    Sugestão do coorientador: num experimento, transmissão (ΔT) e extinção são os sinais mais fáceis de medir.
+    Compara cada combinação em versão bruta e normalizada (cada curva dividida pelo seu máximo), nos protocolos
+    geometria nova, índice novo e geometria + índice novos, e testa a robustez das melhores combinações.
+    """
+    reps = list(SINAIS_MENSURAVEIS) + [f"{r}_norm" for r in SINAIS_MENSURAVEIS]
+    modelos = ["SVR"] + (["GP"] if ctx.p["USAR_GP"] else [])
+    with Cronometro(ctx.reg, "4.11 sinais mensuráveis"):
+        for rep in reps:
+            for mdl in modelos:
+                if mdl == "GP" and ctx.REPS[rep].shape[1] > 300:
+                    continue
+                inv_calibrado(ctx, rep, mdl, secao="4.11")
+                inv_loo(ctx, rep, mdl, secao="4.11")
+                inv_combinado(ctx, rep, mdl, secao="4.11")
+        rob = ["esp_dT", "esp_dT_norm", "esp_ext_dT", "esp_ext_dT_norm"]
+        for s, tr, te, *_ in ctx.DIVISOES[:ctx.p["ROB_SPLITS"]]:
+            modelos_ = {rep: modelo_inverso("SVR", ctx.p, ctx.REPS[rep].shape[1], ctx.n_jobs).fit(ctx.REPS[rep].iloc[tr], ctx.n_true[tr])
+                        for rep in rob}
+            for tipo, niveis in NIVEIS_PERT.items():
+                for nv in [0] + niveis:
+                    for r_ in range(ctx.p["ROB_REPETICOES"]):
+                        Cp = perturbar(ctx.Y[te], ctx.LAM, tipo, nv, 1000 * s + r_) if nv else ctx.Y[te]
+                        Rp = construir_representacoes(Cp, ctx.LAM)
+                        for rep, mdl in modelos_.items():
+                            ctx.reg.registrar("B", "4.11", f"robustez_{tipo}", rep, "SVR", s,
+                                              metricas(ctx.n_true[te], mdl.predict(Rp[rep])),
+                                              perturbacao=tipo, intensidade=nv, repeticao=r_)
+    df = ctx.reg.salvar_secao("4.11")
+    prot = df[~df["protocolo"].str.startswith("robustez")]
+    tab = prot.groupby(["representacao", "modelo", "protocolo"])["MAE"].mean().unstack("protocolo")
+    ctx.reg.salvar_tabela(tab.reset_index(), "4_11_sinais_mensuraveis")
+    print(tab.round(5).to_string())
+    # figura 1: MAE por representação e protocolo (SVR)
+    t = prot[prot["modelo"] == "SVR"].groupby(["representacao", "protocolo"])["MAE"].mean().unstack()
+    t = t.reindex([r for r in reps if r in t.index])
+    fig, ax = plt.subplots(figsize=(11, 4.2)); x = np.arange(len(t)); w = 0.27
+    for j, pr in enumerate([c for c in ["geometria_nova", "loo_nivel", "combinado"] if c in t.columns]):
+        ax.bar(x + (j - 1) * w, t[pr], w, label=pr)
+    ax.axhline(0.01, ls=":", c="k"); ax.set_yscale("log"); ax.set_xticks(x, t.index, rotation=30, ha="right")
+    ax.set(ylabel="MAE de $n_{top}$", title="Sinais mensuráveis (SVR): bruto × normalizado"); ax.legend(fontsize=8)
+    plt.tight_layout(); ctx.reg.salvar_figura("4_11_sinais_mensuraveis")
+    # figura 2: robustez, bruto × normalizado
+    r = df[df["protocolo"].str.startswith("robustez")]
+    if len(r):
+        fig, axs = plt.subplots(1, 4, figsize=(18, 3.8))
+        for ax, tipo in zip(axs, NIVEIS_PERT):
+            d = r[r["perturbacao"] == tipo].groupby(["representacao", "intensidade"])["MAE"].mean().reset_index()
+            for rep, dd in d.groupby("representacao"):
+                ax.plot(dd["intensidade"], dd["MAE"], "o-" if rep.endswith("_norm") else "s--", label=rep)
+            ax.axhline(0.01, ls=":", c="k"); ax.set(title=tipo, xlabel="intensidade")
+        axs[0].set_ylabel("MAE de $n_{top}$"); axs[0].legend(fontsize=7); plt.tight_layout()
+        ctx.reg.salvar_figura("4_11_robustez_bruto_normalizado")

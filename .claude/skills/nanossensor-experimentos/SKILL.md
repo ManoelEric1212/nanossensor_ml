@@ -34,5 +34,8 @@ Ruído y(1+ηξ); amplitude y(1±η); linha de base y ± η·ptp(y); eixo y(λ±
 5. Escrever teste com a base sintética.
 6. Rodar no modo rápido e comparar com os resultados de referência do CLAUDE.md quando aplicável.
 
-## Experimento pendente: sinais mensuráveis
-Combinações: dT; abs; abs+dT; ext; ext+dT. Variantes: bruto e normalizado pelo máximo de cada curva (por sinal). Rodar geometria_nova, loo_nivel, combinado e robustez com SVR (e GP no modo completo).
+## Sinais mensuráveis (seção 4.11, implementada)
+Representações `esp_dT`, `esp_abs`, `esp_abs_dT`, `esp_ext`, `esp_ext_dT` e versões `_norm` (cada curva dividida pelo seu máximo absoluto, por sinal). Roda geometria_nova, loo_nivel, combinado (SVR; GP no modo completo) e robustez para `esp_dT`, `esp_ext_dT` e suas versões normalizadas.
+
+## Campanhas com outra faixa de índices
+Nada no código pode assumir n_top em 1,00–1,10: use `ctx.NIVEIS`, `ctx.niveis_interp()` e limites derivados da base.

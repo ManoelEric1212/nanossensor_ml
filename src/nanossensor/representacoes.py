@@ -18,7 +18,20 @@ CURTO = {"sigma_ext_um2": "ext", "sigma_scat_um2": "scat", "sigma_abs_um2": "abs
 NOME_PT = {"sigma_ext_um2": "Extinção", "sigma_scat_um2": "Espalhamento", "sigma_abs_um2": "Absorção",
            "delta_tran_um2": "Transmissão dif.", "delta_refl_um2": "Reflexão dif."}
 COMBOS = {"esp_5": SINAIS, "esp_3": SINAIS[:3], "esp_ext": SINAIS[:1],
-          "esp_ext_dT": ["sigma_ext_um2", "delta_tran_um2"], "esp_ext_scat": ["sigma_ext_um2", "sigma_scat_um2"]}
+          "esp_ext_dT": ["sigma_ext_um2", "delta_tran_um2"], "esp_ext_scat": ["sigma_ext_um2", "sigma_scat_um2"],
+          # sinais mais fáceis de medir (sugestão do coorientador): transmissão e absorção/extinção
+          "esp_dT": ["delta_tran_um2"], "esp_abs": ["sigma_abs_um2"], "esp_abs_dT": ["sigma_abs_um2", "delta_tran_um2"]}
+
+# Representações "mensuráveis" e suas versões normalizadas (cada curva dividida pelo seu máximo absoluto).
+# A versão normalizada guarda só forma e posição das bandas: imita uma medida em que a amplitude absoluta
+# (densidade de partículas, potência da fonte) não é conhecida.
+SINAIS_MENSURAVEIS = ["esp_dT", "esp_abs", "esp_abs_dT", "esp_ext", "esp_ext_dT"]
+
+
+def normalizar_por_curva(C: np.ndarray) -> np.ndarray:
+    """Divide cada curva (simulação × sinal) pelo seu máximo absoluto."""
+    escala = np.nanmax(np.abs(C), axis=2, keepdims=True)
+    return C / np.where(escala > 0, escala, 1.0)
 _trap = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
 
 
@@ -101,6 +114,11 @@ def construir_representacoes(C: np.ndarray, lam: np.ndarray) -> dict[str, pd.Dat
         k = [SINAIS.index(s) for s in sl]
         reps[nome] = pd.DataFrame(C[:, k, :].reshape(n, -1),
                                   columns=[f"{CURTO[s]}_{l:.1f}" for s in sl for l in lam])
+    Cn = normalizar_por_curva(C)
+    for nome in SINAIS_MENSURAVEIS:
+        k = [SINAIS.index(s) for s in COMBOS[nome]]
+        reps[f"{nome}_norm"] = pd.DataFrame(Cn[:, k, :].reshape(n, -1),
+                                            columns=[f"{CURTO[s]}_norm_{l:.1f}" for s in COMBOS[nome] for l in lam])
     v1, v2 = [], []
     for i in range(n):
         a, b = {}, {}
