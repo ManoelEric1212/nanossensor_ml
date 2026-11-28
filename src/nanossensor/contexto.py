@@ -139,7 +139,7 @@ class Contexto:
             fig, axs = plt.subplots(1, 5, figsize=(18, 3.2))
             for k, s in enumerate(SINAIS):
                 for i in idx:
-                    axs[k].plot(self.LAM, self.Y[i, k], lw=1, color=plt.cm.viridis((self.n_true[i] - 1) / 0.1))
+                    axs[k].plot(self.LAM, self.Y[i, k], lw=1, color=plt.cm.viridis((self.n_true[i] - self.NIVEIS.min()) / max(np.ptp(self.NIVEIS), 1e-9)))
                 axs[k].set(title=NOME_PT[s], xlabel="λ (nm)")
             axs[0].set_ylabel("µm²"); fig.suptitle(f"{g0}: níveis de $n_{{top}}$ (cor)"); plt.tight_layout()
             self.reg.salvar_figura("1_5_curvas_exemplo")
@@ -193,7 +193,8 @@ class Contexto:
     def _divisoes(self):
         """Seção 2.4: divisões fixas por geometria, gravadas e reutilizadas por todas as rodadas."""
         p = self.p; geos_mod = np.sort(self.sims.loc[self.MOD, "geometry_id"].unique())
-        arq = self.dir_splits / f"divisoes_geometria_{p['N_SPLITS']}x_{int(p['FRACAO_TESTE']*100)}pct_seed{p['SEMENTE']}.csv"
+        arq = self.dir_splits / (f"divisoes_{Path(self.base).stem}_{p['N_SPLITS']}x_"
+                                 f"{int(p['FRACAO_TESTE']*100)}pct_seed{p['SEMENTE']}.csv")
         if arq.exists():
             tab = pd.read_csv(arq)
             if set(tab["geometry_id"]) != set(geos_mod):
@@ -223,6 +224,18 @@ class Contexto:
         self.Y_LONGO = self.Y.transpose(0, 2, 1).reshape(-1, len(SINAIS))
 
     # ------------------------------------------------------------------ utilidades
+    def niveis_interp(self):
+        """Níveis de n_top usados em 3.7 e 5.5: os configurados que existem na base; senão, 3 níveis internos."""
+        cfgn = self.p.get("NIVEIS_INTERP")
+        if not cfgn:
+            return list(self.NIVEIS)
+        presentes = [float(v) for v in cfgn if np.any(np.abs(self.NIVEIS - v) < 1e-9)]
+        if presentes:
+            return presentes
+        internos = self.NIVEIS[1:-1] if len(self.NIVEIS) > 2 else self.NIVEIS
+        idx = np.unique(np.linspace(0, len(internos) - 1, min(3, len(internos))).round().astype(int))
+        return [float(internos[i]) for i in idx]
+
     def linhas(self, idx):
         return (np.asarray(idx)[:, None] * self.NL + np.arange(self.NL)).ravel()
 

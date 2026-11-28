@@ -7,6 +7,8 @@ Exemplos:
     nanossensor rodar --config config/rapido.yaml
     nanossensor rodar --config config/completo.yaml --secoes 3.2 4.3 --rodada completo_tese
     nanossensor base-sintetica --saida dados/teste/dataset_long_air.csv
+    nanossensor viabilidade --erro 0.0013 0.0007 --temperatura 20
+    nanossensor viabilidade --rodada resultados/completo_v1
 """
 from __future__ import annotations
 
@@ -33,12 +35,35 @@ def main(argv=None):
     p.add_argument("--secoes", nargs="*", help="ex.: 3.2 4.3 4.7 (padrão: as do YAML)")
     p.add_argument("--rodada", help="nome da pasta da rodada; reutilize para retomar uma execução")
     p.add_argument("--refazer", action="store_true", help="recalcula seções já concluídas na rodada")
+    p = sub.add_parser("viabilidade", help="converte o erro do inverso (RIU) em erro de concentração de etanol (pp)")
+    p.add_argument("--erro", type=float, nargs="*", default=[], help="erros em RIU (ex.: 0.0013 0.0007)")
+    p.add_argument("--rodada", help="pasta de uma rodada (lê tabelas/7_1_tabela_mestra.csv)")
+    p.add_argument("--temperatura", type=float, default=20.0, help="°C (Nita et al.: 20–40)")
+    p.add_argument("--sistema", default="gasolina+etanol")
     p = sub.add_parser("base-sintetica", help="gera uma base sintética pequena com a mesma estrutura (para testes)")
     p.add_argument("--saida", default="dados/teste/dataset_long_air.csv")
     a = ap.parse_args(argv)
 
     if a.cmd == "secoes":
         for s in SECOES: print(f"{s:>5}  {DESCRICAO_SECOES[s]}")
+        return 0
+    if a.cmd == "viabilidade":
+        import pandas as pd
+        from .combustivel import CalibracaoNita, tabela_viabilidade, erros_da_rodada, pp_por_grau
+        cal = CalibracaoNita.do_csv(a.sistema)
+        erros = {f"erro informado {e:g}": e for e in a.erro}
+        if a.rodada:
+            erros.update(erros_da_rodada(Path(a.rodada)))
+        if not erros:
+            print("Informe --erro e/ou --rodada."); return 1
+        tab = tabela_viabilidade(erros, cal, T_C=a.temperatura)
+        with pd.option_context("display.width", 200, "display.max_colwidth", 60):
+            print(tab.round(4).to_string(index=False))
+        print(f"\n1 °C não compensado ≈ {float(pp_por_grau(cal, 0.27, a.temperatura)):.2f} pp de etanol (E27, {a.temperatura:g} °C)."
+              f"\nCalibração: Nita et al. (2017), {cal.sistema}, {cal.lambda_nm} nm.")
+        if a.rodada:
+            destino = Path(a.rodada) / "tabelas" / "8_0_viabilidade_combustivel.csv"
+            tab.to_csv(destino, index=False); print(f"Tabela gravada em {destino}")
         return 0
     if a.cmd == "base-sintetica":
         from .sintetica import gerar_base

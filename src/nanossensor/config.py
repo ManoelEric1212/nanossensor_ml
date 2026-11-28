@@ -12,7 +12,7 @@ import yaml
 # Ordem oficial das seções (mesma numeração do notebook oficial e da apresentação)
 SECOES = [
     "3.2", "3.4", "3.5", "3.6", "3.7",                 # Etapa A
-    "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10",  # Etapa B
+    "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "4.11",  # Etapa B
     "5.2", "5.3", "5.4", "5.5",                        # Etapa C
     "6",                                               # teste externo
 ]
@@ -31,6 +31,7 @@ DESCRICAO_SECOES = {
     "4.8": "Etapa B — alternativas para o índice novo",
     "4.9": "Etapa B — geometria e índice novos (combinado)",
     "4.10": "Etapa B — robustez a perturbações",
+    "4.11": "Etapa B — sinais mensuráveis (transmissão/absorção/extinção, bruto e normalizado)",
     "5.2": "Etapa C — fidelidade das curvas sintéticas",
     "5.3": "Etapa C — quatro protocolos real/sintético",
     "5.4": "Etapa C — poucas geometrias FDTD",
@@ -49,6 +50,7 @@ PADROES = {
 
 BASE = {
     "modo": "rapido",
+    "campanha": "ar",            # "ar" (n_top 1,00–1,10) ou o nome de uma nova campanha (ex.: "combustivel_piloto")
     "dados": {"fonte": "local", "arquivo": "dados/dataset_long_air.csv", "drive_id": "",
               "pasta_drive_desktop": ""},
     "saida": "resultados",

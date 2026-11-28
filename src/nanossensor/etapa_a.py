@@ -124,7 +124,7 @@ def secao_3_6(ctx):
 
 def secao_3_7(ctx):
     """3.7 — O modelo direto interpola em n_top? Treina sem um nível e prevê as curvas desse nível."""
-    niveis = ctx.p["NIVEIS_INTERP"] or list(ctx.NIVEIS)
+    niveis = ctx.niveis_interp()
     with Cronometro(ctx.reg, "3.7 interpolação em n"):
         for lv in niveis:
             tr = np.where(ctx.MOD & (np.abs(ctx.n_true - lv) > 1e-9))[0]; te = np.where(ctx.MOD & (np.abs(ctx.n_true - lv) < 1e-9))[0]

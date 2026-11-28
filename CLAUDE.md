@@ -17,6 +17,7 @@ A seleção de geometrias por Pareto está **fora do escopo** atual (trabalho à
 - H2: as curvas permitem estimar `n_top` sem a geometria.
 - H3: o inverso estima valores de `n_top` ausentes do treino (interpola entre níveis).
 - H4: controles negativos (só geometria; alvo embaralhado) não reproduzem o desempenho.
+- H5 (aplicação): espectros simulados em índices de misturas gasolina–etanol permitem estimar a concentração de etanol com erro quantificável e generalizar para índices intermediários não vistos (skill `nanossensor-combustivel`).
 
 ## Dados (fonte única)
 - Arquivo: `dataset_long_air.csv` (base longa: 1 linha = 1 simulação × 1 comprimento de onda). O caminho fica na configuração; os dados **não** vão para o git.
@@ -52,10 +53,18 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 - A escala de amplitude é a perturbação mais crítica: considerar espectros normalizados.
 - O modelo não extrapola para alturas < 100 nm.
 
+## Documentação e dados de calibração
+- `docs/relatorio_tecnico/`, `docs/apresentacoes/`, `docs/resultados/`, `docs/referencias/` (bib, fichamentos, PDFs CC BY).
+- `dados/calibracao/`: Nita et al. 2017 (Tabela 1, Eq. 5, Redlich–Kister) e índices/desempenho de Aristilde 2019, Rodríguez 2014, Rahad 2023. É a única parte de `dados/` versionada.
+
+## Campanhas
+- `campanha: ar` (padrão) = base atual, n_top 1,00–1,10. Os "Resultados de referência" abaixo valem só para ela.
+- Outras campanhas (ex.: `config/combustivel_piloto.yaml`) usam base, divisões e pasta de saída próprias; o código não assume faixa de índices.
+
 ## Próximos passos (roteiro)
 1. Execução completa (10 divisões, 500 árvores, MLP 500 iter., GP).
-2. **Sinais mensuráveis:** inverso só com ΔT, só absorção, absorção+ΔT, só extinção, extinção+ΔT, cada um bruto e normalizado pelo máximo, nos três protocolos e na robustez.
-3. Aplicação física (gasolina ~1,42–1,44 ou biossensores aquosos ~1,33–1,40): exige nova campanha FDTD na faixa; a base atual (1,00–1,10) não cobre essas aplicações.
+2. **Sinais mensuráveis:** implementado como seção 4.11 (ΔT, absorção, absorção+ΔT, extinção, extinção+ΔT; bruto e normalizado; três protocolos e robustez). Falta rodar com a base real.
+3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py` e `nanossensor viabilidade`.
 
 ## Estrutura do código (já implementada)
 | Arquivo | Conteúdo |

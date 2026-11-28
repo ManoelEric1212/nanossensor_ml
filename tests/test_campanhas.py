@@ -1,0 +1,34 @@
+"""Sinais mensuráveis e campanha com outra faixa de índices (ex.: combustíveis)."""
+import numpy as np
+from nanossensor.sintetica import gerar_base
+from nanossensor.config import carregar_config
+from nanossensor.pipeline import executar
+
+
+def test_sinais_mensuraveis_normalizados(ctx):
+    for nome in ["esp_dT", "esp_abs", "esp_abs_dT", "esp_dT_norm", "esp_ext_dT_norm"]:
+        assert nome in ctx.REPS
+    X = ctx.REPS["esp_ext_dT_norm"].to_numpy(); nl = len(ctx.LAM)
+    for bloco in (X[:, :nl], X[:, nl:]):
+        assert np.allclose(np.abs(bloco).max(axis=1), 1.0)
+
+
+def test_campanha_combustivel(tmp_path):
+    niveis = np.round(np.arange(1.36, 1.461, 0.02), 2)
+    base = gerar_base(tmp_path / "dados" / "dataset_long_combustivel.csv", raios=range(50, 151, 20),
+                      alturas=range(100, 170, 20), niveis=niveis)
+    (tmp_path / "config").mkdir()
+    yml = tmp_path / "config" / "c.yaml"
+    yml.write_text(f"""modo: rapido
+campanha: combustivel_teste
+dados: {{fonte: local, arquivo: "{base.as_posix()}"}}
+saida: "{(tmp_path / 'resultados').as_posix()}"
+parametros: {{ARVORES: 10, MLP_ITER: 20, N_PERMUTACOES: 1}}
+""", encoding="utf-8")
+    cfg = carregar_config(yml, raiz=tmp_path)
+    ctx = executar(cfg, secoes=["3.7", "4.8", "4.11"], rodada="t")
+    assert np.allclose(ctx.NIVEIS, niveis)
+    assert set(ctx.niveis_interp()) <= set(niveis.tolist())
+    M = ctx.reg.mestra()
+    assert {"3.7", "4.8", "4.11"} <= set(M["secao"])
+    assert M[M["secao"] == "4.11"]["MAE"].notna().all()

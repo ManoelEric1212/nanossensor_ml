@@ -102,7 +102,7 @@ def secao_5_5(ctx):
     """5.5 — Aumento do treino do inverso com curvas sintéticas em níveis intermediários (no leave-one-out)."""
     meios = np.round((ctx.NIVEIS[:-1] + ctx.NIVEIS[1:]) / 2, 4)
     geos = ctx.sims[ctx.MOD].drop_duplicates("geometry_id")[["radius_nm", "height_nm"]].to_numpy()
-    niveis = ctx.p["NIVEIS_INTERP"] or list(ctx.NIVEIS); NL = ctx.NL
+    niveis = ctx.niveis_interp(); NL = ctx.NL
     rep = "esp_5"; k = [SINAIS.index(x) for x in COMBOS[rep]]; R = ctx.REPS[rep].to_numpy()
     prev, prev0 = [], []
     with Cronometro(ctx.reg, "5.5 aumento sintético"):

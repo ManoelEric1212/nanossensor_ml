@@ -8,12 +8,13 @@ import numpy as np
 import pandas as pd
 
 
-def gerar_base(caminho: Path, raios=range(50, 151, 10), alturas=range(100, 170, 10), semente=0) -> Path:
+def gerar_base(caminho: Path, raios=range(50, 151, 10), alturas=range(100, 170, 10), semente=0, niveis=None) -> Path:
     rng = np.random.default_rng(semente); c = 299792458
     lam = np.sort(c / np.linspace(c / 1200e-9, c / 400e-9, 50) * 1e9)
-    niveis = np.round(np.arange(1.0, 1.101, 0.01), 2)
+    niveis = np.round(np.arange(1.0, 1.101, 0.01), 2) if niveis is None else np.round(np.asarray(niveis, float), 4)
     geoms = [(r, h) for h in alturas for r in raios] + [(r, 170) for r in (50, 60, 70, 80)]
-    incompletas = [((90, 170), list(niveis[:9])), ((120, 83), [1.0]), ((121, 84), [1.0]), ((120, 40), [1.0])]
+    n0 = float(niveis[0])
+    incompletas = [((90, 170), list(niveis[:max(1, len(niveis) - 2)])), ((120, 83), [n0]), ((121, 84), [n0]), ((120, 40), [n0])]
     lor = lambda x, x0, w: 1 / (1 + ((x - x0) / (w / 2)) ** 2)
     linhas = []
 
@@ -37,8 +38,8 @@ def gerar_base(caminho: Path, raios=range(50, 151, 10), alturas=range(100, 170, 
         for n in niveis: add(r, h, n)
     for (r, h), lv in incompletas:
         for n in lv: add(r, h, n)
-    for n in (1.0, 1.05): add(100, 130, n, sem_raio=True)
-    add(60, 120, 1.0, sem_altura=True)
+    for n in (n0, float(niveis[len(niveis) // 2])): add(100, 130, n, sem_raio=True)
+    add(60, 120, n0, sem_altura=True)
     caminho = Path(caminho); caminho.parent.mkdir(parents=True, exist_ok=True)
     pd.concat(linhas, ignore_index=True).to_csv(caminho, index=False)
     return caminho

@@ -46,11 +46,22 @@ nanossensor rodar --config config/completo.yaml --rodada completo_v1   # execuç
 
 As divisões por geometria ficam em `resultados/splits/` e são reutilizadas por todas as rodadas com o mesmo número de divisões.
 
+## Aplicação em combustíveis
+O módulo `combustivel.py` converte índice em concentração de etanol pela calibração de Nita et al. (2017) (dados em `dados/calibracao/`).
+```bash
+nanossensor viabilidade --erro 0.0013 0.0007 --temperatura 20     # erro em índice -> pontos percentuais de etanol
+nanossensor viabilidade --rodada resultados/<rodada>               # usa os melhores erros de uma rodada
+```
+Novas campanhas (por exemplo, a faixa 1,36–1,46 dos combustíveis) usam um YAML próprio: veja `config/combustivel_piloto.yaml`.
+
+## Documentação
+Relatório técnico, apresentações, referências (bib, fichamentos, PDFs de acesso aberto) e resumos de rodadas ficam em `docs/`.
+
 ## Seções
 | Seção | O que faz |
 |---|---|
 | 3.2–3.7 | Etapa A: comparação de regressores, curvas, consistência física, curva de aprendizado, interpolação em n_top |
-| 4.3–4.10 | Etapa B: geometria nova, validação aninhada, controles, background, índice novo, alternativas, combinado, robustez |
+| 4.3–4.11 | Etapa B: geometria nova, validação aninhada, controles, background, índice novo, alternativas, combinado, robustez, sinais mensuráveis |
 | 5.2–5.5 | Etapa C: fidelidade das sintéticas, quatro protocolos, poucas geometrias, aumento com índices intermediários |
 | 6 | Teste externo com as geometrias incompletas |
 | 7 | Consolidação (sempre executada ao final) |
