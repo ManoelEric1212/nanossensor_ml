@@ -220,8 +220,11 @@ def secao_4_8(ctx):
 
 def secao_4_9(ctx):
     """4.9 — Geometria e índice novos (o caso mais difícil)."""
+    configs = list(CONFIGS_COMB)
+    if ctx.p["USAR_GP"]:  # o GP foi o melhor no leave-one-out do modo completo: confirmar no caso mais difícil
+        configs += [("esp_5", "GP"), ("esp_3", "GP"), ("esp_ext_dT", "GP"), ("carac_v2", "GP")]
     with Cronometro(ctx.reg, "4.9 combinado"):
-        for rep, mdl in CONFIGS_COMB:
+        for rep, mdl in configs:
             inv_combinado(ctx, rep, mdl)
     df = ctx.reg.salvar_secao("4.9")
     print(df[["representacao", "modelo", "MAE", "MAE_internos", "R2"]].sort_values("MAE").round(5).to_string(index=False))
