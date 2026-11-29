@@ -279,15 +279,18 @@ def secao_4_11(ctx):
     geometria nova, índice novo e geometria + índice novos, e testa a robustez das melhores combinações.
     """
     reps = list(SINAIS_MENSURAVEIS) + [f"{r}_norm" for r in SINAIS_MENSURAVEIS]
-    modelos = ["SVR"] + (["GP"] if ctx.p["USAR_GP"] else [])
+    # O GP é caro (cerca de 130 ajustes por combinação): por padrão roda só nas combinações de interesse da aplicação.
+    reps_gp = ctx.p.get("GP_REPS_4_11", ["esp_abs_dT", "esp_abs_dT_norm", "esp_ext_dT", "esp_ext_dT_norm"])
+    tarefas = [(rep, "SVR") for rep in reps] + ([(rep, "GP") for rep in reps if rep in reps_gp] if ctx.p["USAR_GP"] else [])
     with Cronometro(ctx.reg, "4.11 sinais mensuráveis"):
-        for rep in reps:
-            for mdl in modelos:
-                if mdl == "GP" and ctx.REPS[rep].shape[1] > 300:
-                    continue
-                inv_calibrado(ctx, rep, mdl, secao="4.11")
-                inv_loo(ctx, rep, mdl, secao="4.11")
-                inv_combinado(ctx, rep, mdl, secao="4.11")
+        for k, (rep, mdl) in enumerate(tarefas, 1):
+            t0 = time.time()
+            print(f"  [{k}/{len(tarefas)}] {rep} | {mdl} ...", end=" ", flush=True)
+            inv_calibrado(ctx, rep, mdl, secao="4.11")
+            inv_loo(ctx, rep, mdl, secao="4.11")
+            inv_combinado(ctx, rep, mdl, secao="4.11")
+            print(f"{time.time() - t0:.0f} s", flush=True)
+        print("  robustez (bruto × normalizado)...", flush=True)
         rob = ["esp_dT", "esp_dT_norm", "esp_ext_dT", "esp_ext_dT_norm"]
         for s, tr, te, *_ in ctx.DIVISOES[:ctx.p["ROB_SPLITS"]]:
             modelos_ = {rep: modelo_inverso("SVR", ctx.p, ctx.REPS[rep].shape[1], ctx.n_jobs).fit(ctx.REPS[rep].iloc[tr], ctx.n_true[tr])
