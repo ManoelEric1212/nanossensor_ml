@@ -7,6 +7,7 @@ Exemplos:
     nanossensor rodar --config config/rapido.yaml
     nanossensor rodar --config config/completo.yaml --secoes 3.2 4.3 --rodada completo_tese
     nanossensor base-sintetica --saida dados/teste/dataset_long_air.csv
+    nanossensor publicar --config config/completo.yaml --rodada completo_v1
     nanossensor viabilidade --erro 0.0013 0.0007 --temperatura 20
     nanossensor viabilidade --rodada resultados/completo_v1
 """
@@ -35,6 +36,9 @@ def main(argv=None):
     p.add_argument("--secoes", nargs="*", help="ex.: 3.2 4.3 4.7 (padrão: as do YAML)")
     p.add_argument("--rodada", help="nome da pasta da rodada; reutilize para retomar uma execução")
     p.add_argument("--refazer", action="store_true", help="recalcula seções já concluídas na rodada")
+    p = sub.add_parser("publicar", help="copia uma rodada para docs/resultados/<rodada> (para versionar no git)")
+    p.add_argument("--config", required=True)
+    p.add_argument("--rodada", required=True)
     p = sub.add_parser("viabilidade", help="converte o erro do inverso (RIU) em erro de concentração de etanol (pp)")
     p.add_argument("--erro", type=float, nargs="*", default=[], help="erros em RIU (ex.: 0.0013 0.0007)")
     p.add_argument("--rodada", help="pasta de uma rodada (lê tabelas/7_1_tabela_mestra.csv)")
@@ -46,6 +50,24 @@ def main(argv=None):
 
     if a.cmd == "secoes":
         for s in SECOES: print(f"{s:>5}  {DESCRICAO_SECOES[s]}")
+        return 0
+    if a.cmd == "publicar":
+        import shutil
+        origem = Path(cfg["saida"]) / a.rodada
+        if not (origem / "tabelas").exists():
+            print(f"Rodada não encontrada em {origem}"); return 1
+        destino = Path(cfg["raiz"]) / "docs" / "resultados" / a.rodada
+        destino.mkdir(parents=True, exist_ok=True)
+        for nome in ["configuracao.json", "registro_execucao.json", "relatorio_rodada.md"]:
+            if (origem / nome).exists():
+                shutil.copy2(origem / nome, destino / nome)
+        for pasta in ["tabelas", "figuras"]:
+            if (origem / pasta).exists():
+                shutil.copytree(origem / pasta, destino / pasta, dirs_exist_ok=True)
+        tam = sum(f.stat().st_size for f in destino.rglob("*") if f.is_file()) / 1e6
+        print(f"Publicado em {destino} ({tam:.1f} MB). Agora:\n"
+              f"  git add {destino.relative_to(Path(cfg['raiz'])).as_posix()}\n"
+              f'  git commit -m "resultados: {a.rodada}"\n  git push')
         return 0
     if a.cmd == "viabilidade":
         import pandas as pd
