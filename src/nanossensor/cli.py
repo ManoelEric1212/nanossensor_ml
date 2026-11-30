@@ -53,6 +53,7 @@ def main(argv=None):
         return 0
     if a.cmd == "publicar":
         import shutil
+        cfg = carregar_config(a.config)
         origem = Path(cfg["saida"]) / a.rodada
         if not (origem / "tabelas").exists():
             print(f"Rodada não encontrada em {origem}"); return 1

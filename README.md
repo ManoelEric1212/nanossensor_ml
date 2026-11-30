@@ -38,7 +38,14 @@ nanossensor rodar --config config/completo.yaml --rodada completo_v1   # execuç
 - **Retomar** uma rodada interrompida: rode de novo com o mesmo `--rodada`; seções concluídas são carregadas, não recalculadas.
 - Recalcular seções já feitas: `--refazer`
 
-### 5. Onde ficam os resultados
+### 5. Versionar uma rodada no git
+```bash
+nanossensor publicar --config config/completo.yaml --rodada completo_v1   # copia para docs/resultados/completo_v1
+git add docs/resultados/completo_v1 && git commit -m "resultados: completo_v1" && git push
+```
+Só tabelas, figuras, relatório e registros são copiados (alguns MB). A pasta `resultados/` da raiz continua fora do git.
+
+### 6. Onde ficam os resultados
 `resultados/<rodada>/`
 - `tabelas/` — um CSV por seção, `7_1_tabela_mestra.csv`, tabelas LaTeX (`*.tex`) e `7_3_hipoteses.csv`
 - `figuras/` — PNG em português
