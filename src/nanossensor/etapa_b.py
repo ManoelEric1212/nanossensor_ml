@@ -329,3 +329,60 @@ def secao_4_11(ctx):
             ax.axhline(0.01, ls=":", c="k"); ax.set(title=tipo, xlabel="intensidade")
         axs[0].set_ylabel("MAE de $n_{top}$"); axs[0].legend(fontsize=7); plt.tight_layout()
         ctx.reg.salvar_figura("4_11_robustez_bruto_normalizado")
+
+
+REPS_ROB_GP = ["esp_5", "esp_ext_dT", "esp_ext_dT_norm", "esp_abs_dT", "esp_abs_dT_norm"]
+
+
+def secao_4_12(ctx):
+    """4.12 — Robustez do processo gaussiano (GP) comparada à do SVR.
+
+    No modo completo o GP foi o melhor inverso (erro ~10x menor que o SVR), mas as curvas FDTD não têm ruído.
+    Esta seção treina GP e SVR com curvas limpas e testa em curvas perturbadas (ruído, amplitude, linha de base,
+    eixo), como na 4.10. Para o GP, mede também a cobertura do intervalo de ±2 desvios-padrão previsto: se o
+    modelo "sabe quando não sabe", a cobertura deve ficar perto de 95% mesmo com dados perturbados.
+    """
+    if not ctx.p["USAR_GP"]:
+        print("USAR_GP = False: seção 4.12 compara GP e SVR e só roda com o GP ativado (modo completo)."); return
+    reps = [r for r in ctx.p.get("REPS_ROB_GP", REPS_ROB_GP) if r in ctx.REPS]
+    with Cronometro(ctx.reg, "4.12 robustez do GP"):
+        for s, tr, te, *_ in ctx.DIVISOES[:ctx.p["ROB_SPLITS"]]:
+            t0 = time.time()
+            modelos_ = {(rep, mdl): modelo_inverso(mdl, ctx.p, ctx.REPS[rep].shape[1], ctx.n_jobs).fit(ctx.REPS[rep].iloc[tr], ctx.n_true[tr])
+                        for rep in reps for mdl in ("SVR", "GP")}
+            for tipo, niveis in NIVEIS_PERT.items():
+                for nv in [0] + niveis:
+                    for r_ in range(ctx.p["ROB_REPETICOES"]):
+                        Cp = perturbar(ctx.Y[te], ctx.LAM, tipo, nv, 1000 * s + r_) if nv else ctx.Y[te]
+                        Rp = construir_representacoes(Cp, ctx.LAM)
+                        for (rep, mdl), m in modelos_.items():
+                            extra = {"perturbacao": tipo, "intensidade": nv, "repeticao": r_}
+                            if mdl == "GP":
+                                p, sd = m.predict(Rp[rep], return_std=True)
+                                z = np.abs(p - ctx.n_true[te]) / np.maximum(sd, 1e-12)
+                                extra.update(cobertura_2sigma=float(np.mean(z <= 2)), desvio_previsto_medio=float(np.mean(sd)))
+                            else:
+                                p = m.predict(Rp[rep])
+                            ctx.reg.registrar("B", "4.12", f"robustez_{tipo}", rep, mdl, s, metricas(ctx.n_true[te], p), **extra)
+            print(f"  divisão {s}: {time.time() - t0:.0f} s", flush=True)
+    df = ctx.reg.salvar_secao("4.12")
+    tab = df.groupby(["perturbacao", "intensidade", "representacao", "modelo"])["MAE"].mean().unstack(["representacao", "modelo"])
+    ctx.reg.salvar_tabela(tab.reset_index(), "4_12_robustez_GP_SVR")
+    print(tab.round(4).to_string())
+    cob = df[df["modelo"] == "GP"].groupby(["perturbacao", "intensidade", "representacao"])["cobertura_2sigma"].mean().unstack()
+    ctx.reg.salvar_tabela(cob.reset_index(), "4_12_cobertura_GP")
+    print("\nCobertura do intervalo ±2σ do GP (ideal ≈ 0,95):"); print(cob.round(3).to_string())
+    fig, axs = plt.subplots(2, 4, figsize=(19, 7.5), sharex="col")
+    for j, tipo in enumerate(NIVEIS_PERT):
+        d = df[df["perturbacao"] == tipo]
+        g = d.groupby(["representacao", "modelo", "intensidade"])["MAE"].mean().reset_index()
+        for (rep, mdl), dd in g.groupby(["representacao", "modelo"]):
+            axs[0, j].plot(dd["intensidade"], dd["MAE"], "o-" if mdl == "GP" else "s--", label=f"{rep} | {mdl}")
+        axs[0, j].axhline(0.01, ls=":", c="k"); axs[0, j].set(title=tipo, yscale="log")
+        c = d[d["modelo"] == "GP"].groupby(["representacao", "intensidade"])["cobertura_2sigma"].mean().reset_index()
+        for rep, dd in c.groupby("representacao"):
+            axs[1, j].plot(dd["intensidade"], dd["cobertura_2sigma"], "o-", label=rep)
+        axs[1, j].axhline(0.95, ls=":", c="k"); axs[1, j].set(xlabel="intensidade", ylim=(0, 1.02))
+    axs[0, 0].set_ylabel("MAE de $n_{top}$"); axs[1, 0].set_ylabel("cobertura ±2σ (GP)")
+    axs[0, 0].legend(fontsize=6, ncol=2); axs[1, 0].legend(fontsize=7)
+    plt.tight_layout(); ctx.reg.salvar_figura("4_12_robustez_GP_SVR")

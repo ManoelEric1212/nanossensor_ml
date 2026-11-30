@@ -555,6 +555,22 @@ def _sinais_mensuraveis(ctx, M: pd.DataFrame) -> str:
             + _figura(ctx, "4_11_sinais_mensuraveis", "MAE por representação e protocolo"))
 
 
+def _robustez_gp(ctx, M: pd.DataFrame) -> str:
+    d = _secao(M, "4.12")
+    if not len(d):
+        return ""
+    sel = d[d["intensidade"].isin([0, 0.05, 0.10, 5])]
+    tab = sel.groupby(["perturbacao", "intensidade", "representacao", "modelo"])["MAE"].mean().unstack("modelo").reset_index()
+    cob = d[d["modelo"] == "GP"].groupby(["perturbacao", "intensidade"])["cobertura_2sigma"].mean().reset_index()
+    return ("### Robustez do processo gaussiano (seção 4.12)\n\n"
+            "**O que foi feito:** GP e SVR treinados com curvas limpas e testados com ruído, escala de amplitude, "
+            "linha de base e deslocamento do eixo. Para o GP, mede-se a cobertura do intervalo de ±2σ previsto.\n\n"
+            "**Por que importa:** o GP foi o melhor inverso com dados limpos; é preciso saber se a vantagem resiste "
+            "a perturbações de medição e se a incerteza que ele informa é confiável.\n\n"
+            + _tabela_md(tab, 5) + "\n\nCobertura média do intervalo ±2σ do GP (ideal ≈ 0,95):\n\n" + _tabela_md(cob, 3)
+            + "\n\n" + _figura(ctx, "4_12_robustez_GP_SVR", "MAE e cobertura do GP sob perturbações"))
+
+
 def _comparacao_referencia(ctx, M: pd.DataFrame) -> str:
     if ctx.cfg.get("campanha", "ar") != "ar":
         return ("## Comparação com a execução de referência\n\n"
@@ -617,7 +633,7 @@ def gerar(ctx, M: pd.DataFrame, H: pd.DataFrame):
     """Monta o relatório da rodada e grava ``relatorio_rodada.md`` na pasta da rodada."""
     partes = [
         _cabecalho(ctx), _sobre(), _experimento(), _base_dados(ctx),
-        _etapa_a(ctx, M), _etapa_b(ctx, M), _sinais_mensuraveis(ctx, M), _etapa_c(ctx, M), _teste_externo(ctx, M),
+        _etapa_a(ctx, M), _etapa_b(ctx, M), _sinais_mensuraveis(ctx, M), _robustez_gp(ctx, M), _etapa_c(ctx, M), _teste_externo(ctx, M),
         _hipoteses(H), _comparacao_referencia(ctx, M), _arquivos(ctx),
     ]
     texto = "\n\n".join(p for p in partes if p)

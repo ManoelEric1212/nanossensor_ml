@@ -32,3 +32,17 @@ parametros: {{ARVORES: 10, MLP_ITER: 20, N_PERMUTACOES: 1}}
     M = ctx.reg.mestra()
     assert {"3.7", "4.8", "4.11"} <= set(M["secao"])
     assert M[M["secao"] == "4.11"]["MAE"].notna().all()
+
+
+def test_robustez_gp(tmp_path):
+    base = gerar_base(tmp_path / "dados" / "base.csv", raios=range(50, 151, 25), alturas=range(100, 170, 30))
+    (tmp_path / "config").mkdir(); yml = tmp_path / "config" / "g.yaml"
+    yml.write_text(f"""modo: rapido
+dados: {{fonte: local, arquivo: "{base.as_posix()}"}}
+saida: "{(tmp_path / 'resultados').as_posix()}"
+parametros: {{USAR_GP: true, ROB_SPLITS: 1, ROB_REPETICOES: 1, REPS_ROB_GP: [esp_ext_dT, esp_abs_dT_norm]}}
+""", encoding="utf-8")
+    ctx = executar(carregar_config(yml, raiz=tmp_path), secoes=["4.12"], rodada="g")
+    d = ctx.reg.da_secao("4.12")
+    assert set(d["modelo"]) == {"SVR", "GP"}
+    assert d[d["modelo"] == "GP"]["cobertura_2sigma"].between(0, 1).all()
