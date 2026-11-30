@@ -61,6 +61,14 @@ nanossensor viabilidade --rodada resultados/<rodada>               # usa os melh
 ```
 Novas campanhas (por exemplo, a faixa 1,36–1,46 dos combustíveis) usam um YAML próprio: veja `config/combustivel_piloto.yaml`.
 
+**Piloto (Sprint 2):**
+```bash
+nanossensor planejar-piloto --config config/completo.yaml               # escolhe geometrias e gera docs/piloto/
+nanossensor ingerir --verificar --entrada dados/dataset_long_air.csv    # confere a convenção de sinais na base atual
+nanossensor ingerir --entrada <saídas do Tidy3D> --saida dados/dataset_long_combustivel_piloto.csv
+nanossensor analisar-piloto --base dados/dataset_long_combustivel_piloto.csv   # decisão em docs/piloto/analise/
+```
+
 ## Documentação
 Relatório técnico, apresentações, referências (bib, fichamentos, PDFs de acesso aberto) e resumos de rodadas ficam em `docs/`.
 

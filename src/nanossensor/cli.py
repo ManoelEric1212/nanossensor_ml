@@ -36,6 +36,19 @@ def main(argv=None):
     p.add_argument("--secoes", nargs="*", help="ex.: 3.2 4.3 4.7 (padrão: as do YAML)")
     p.add_argument("--rodada", help="nome da pasta da rodada; reutilize para retomar uma execução")
     p.add_argument("--refazer", action="store_true", help="recalcula seções já concluídas na rodada")
+    p = sub.add_parser("planejar-piloto", help="escolhe 3 geometrias e gera as simulações do piloto de combustíveis")
+    p.add_argument("--config", required=True, help="configuração da base atual (ex.: config/completo.yaml)")
+    p.add_argument("--saida", default="docs/piloto")
+    p.add_argument("--n-freqs", type=int, default=200)
+    p = sub.add_parser("ingerir", help="converte saídas do Tidy3D em base longa (ou verifica a convenção de sinais)")
+    p.add_argument("--entrada", nargs="+", required=True, help="CSVs ou pastas com CSVs")
+    p.add_argument("--saida", help="arquivo da base longa a gravar")
+    p.add_argument("--env-label", default="combustivel")
+    p.add_argument("--verificar", action="store_true", help="recalcula os sinais dos fluxos brutos e compara")
+    p = sub.add_parser("analisar-piloto", help="seção 8.1: viabilidade na faixa dos combustíveis e decisão")
+    p.add_argument("--base", required=True, help="base longa do piloto")
+    p.add_argument("--referencia", default="docs/resultados/completo_v1", help="rodada da faixa do ar (para comparar S)")
+    p.add_argument("--saida", default="docs/piloto/analise")
     p = sub.add_parser("publicar", help="copia uma rodada para docs/resultados/<rodada> (para versionar no git)")
     p.add_argument("--config", required=True)
     p.add_argument("--rodada", required=True)
@@ -50,6 +63,35 @@ def main(argv=None):
 
     if a.cmd == "secoes":
         for s in SECOES: print(f"{s:>5}  {DESCRICAO_SECOES[s]}")
+        return 0
+    if a.cmd == "ingerir":
+        import pandas as pd
+        from .ingestao import ingerir, verificar
+        if a.verificar:
+            df = pd.concat([pd.read_csv(e) for e in a.entrada], ignore_index=True)
+            tab = verificar(df); print(tab.to_string(index=False))
+            ok = (tab["dif_relativa"] < 1e-6).all()
+            print("\nConvenção de sinais CONFERE com a base." if ok else
+                  "\nATENÇÃO: os sinais armazenados NÃO são a diferença simples dos fluxos (há normalização ou outra convenção).")
+            return 0 if ok else 1
+        df = ingerir([Path(e) for e in a.entrada], env_label=a.env_label)
+        print(f"{df['sim_id'].nunique()} simulações, {df['lambda_nm'].nunique()} λ, índices {sorted(df['n_top'].unique())}")
+        if a.saida:
+            Path(a.saida).parent.mkdir(parents=True, exist_ok=True); df.to_csv(a.saida, index=False); print(f"Gravado em {a.saida}")
+        return 0
+    if a.cmd == "analisar-piloto":
+        import pandas as pd
+        from .piloto import analisar
+        ref = Path(a.referencia) / "tabelas" / "2_3_linearidade_pico_ext.csv"
+        ref_ar = None
+        if ref.exists():
+            inv = pd.read_csv(Path(a.referencia) / "tabelas" / "1_3_inventario_geometrias.csv")
+            ref_ar = pd.read_csv(ref).merge(inv[["geometry_id", "radius_nm", "height_nm"]], on="geometry_id")
+        res = analisar(pd.read_csv(a.base), Path(a.saida), ref_ar)
+        cols = [c for c in ["geometry_id", "S_nm_RIU", "S_relativa_ao_ar", "R2", "FWHM_nm", "troca_modo",
+                            "resolucao_pp_dl_0.5nm", "erro_indice_fora_da_grade", "aprovada"] if c in res["decisao"]]
+        print(res["decisao"][cols].round(4).to_string(index=False))
+        print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
         return 0
     if a.cmd == "publicar":
         import shutil
@@ -95,6 +137,15 @@ def main(argv=None):
     if a.cmd == "baixar-dados":
         from .drive import baixar_base
         baixar_base(cfg); return 0
+    if a.cmd == "planejar-piloto":
+        import pandas as pd
+        from .drive import localizar_base
+        from .piloto import planejar
+        res = planejar(pd.read_csv(localizar_base(cfg)), Path(a.saida), n_freqs=a.n_freqs)
+        print(res["escolhidas"][["papel", "radius_nm", "height_nm", "S_ext_nm_RIU", "R2_ext", "FWHM_ext_nm"]].round(3).to_string(index=False))
+        print(f"\n{(res['piloto']['tipo'] == 'completa').sum()} simulações completas + {(res['piloto']['tipo'] == 'background').sum()} backgrounds no piloto; "
+              f"{len(res['verificacao'])} tarefas de verificação. Arquivos em {a.saida}/ (veja PROTOCOLO_PILOTO.md)")
+        return 0
     if a.cmd == "verificar":
         from .drive import localizar_base
         base = localizar_base(cfg)

@@ -64,7 +64,13 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 ## Próximos passos (roteiro)
 1. Execução completa (10 divisões, 500 árvores, MLP 500 iter., GP).
 2. **Sinais mensuráveis:** implementado como seção 4.11 (ΔT, absorção, absorção+ΔT, extinção, extinção+ΔT; bruto e normalizado; três protocolos e robustez). Falta rodar com a base real.
-3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py` e `nanossensor viabilidade`.
+3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`).
+
+## Estado dos resultados (rodada completo_v1, docs/resultados/completo_v1)
+- Direto: MLP (R² 0,9995 nos 4 sinais principais; ΔR 0,992).
+- Inverso: GP é o melhor com curvas limpas (combinado, ext+ΔT: 0,00017), mas é FRÁGIL: 0,5% de ruído leva o erro a 0,01–0,06 (seção 4.12). Para dados medidos, o SVR é a recomendação (0,0015–0,008 sob as perturbações testadas).
+- Sinais mensuráveis (4.11): absorção e/ou transmissão bastam na Etapa B; na Etapa C só em versão bruta (normalizada transfere mal).
+- Treinar com ruído (proposta 4.13) ficou para depois, por decisão do autor.
 
 ## Estrutura do código (já implementada)
 | Arquivo | Conteúdo |
