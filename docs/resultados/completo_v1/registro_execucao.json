@@ -1,5 +1,5 @@
 {
-  "data": "2026-11-29T22:02:55",
+  "data": "2026-11-30T19:55:09",
   "modo": "completo",
   "python": "3.12.3",
   "numpy": "2.5.4",
@@ -14,13 +14,6 @@
     "linhas_duplicadas": 0,
     "max_residuo_ext_menos_scat_abs": 4.000000002057913e-08
   },
-  "tempo_total_s": 5693.3,
-  "tempos_s": {
-    "4.11 sinais mensuráveis": 4302.9,
-    "5.2 fidelidade das sintéticas": 671.9,
-    "5.3 protocolos da Etapa C": 322.6,
-    "5.4 poucas geometrias": 96.6,
-    "5.5 aumento sintético": 273.0,
-    "6 teste externo": 26.3
-  }
+  "tempo_total_s": 0,
+  "tempos_s": {}
 }

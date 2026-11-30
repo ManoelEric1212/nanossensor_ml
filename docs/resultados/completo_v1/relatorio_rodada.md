@@ -1,6 +1,6 @@
 # Relatório da rodada `completo_v1`
 
-*Gerado automaticamente em 29/11/2026 22:02 — modo **completo**, 10 divisões por geometria, tempo total 94.9 min.*
+*Gerado automaticamente em 30/11/2026 19:55 — modo **completo**, 10 divisões por geometria.*
 
 ## Sobre este relatório
 
@@ -262,6 +262,90 @@ A posição do pico de extinção foi localizada de três formas. A posição **
 ![MAE por representação e protocolo](figuras/4_11_sinais_mensuraveis.png)
 *MAE por representação e protocolo*
 
+### Robustez do processo gaussiano (seção 4.12)
+
+**O que foi feito:** GP e SVR treinados com curvas limpas e testados com ruído, escala de amplitude, linha de base e deslocamento do eixo. Para o GP, mede-se a cobertura do intervalo de ±2σ previsto.
+
+**Por que importa:** o GP foi o melhor inverso com dados limpos; é preciso saber se a vantagem resiste a perturbações de medição e se a incerteza que ele informa é confiável.
+
+| perturbacao | intensidade | representacao | GP | SVR |
+|---|---|---|---|---|
+| amplitude | 0.00000 | esp_5 | 0.00010 | 0.00116 |
+| amplitude | 0.00000 | esp_abs_dT | 0.00024 | 0.00155 |
+| amplitude | 0.00000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| amplitude | 0.00000 | esp_ext_dT | 0.00016 | 0.00144 |
+| amplitude | 0.00000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| amplitude | 0.05000 | esp_5 | 0.00787 | 0.00794 |
+| amplitude | 0.05000 | esp_abs_dT | 0.02136 | 0.01608 |
+| amplitude | 0.05000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| amplitude | 0.05000 | esp_ext_dT | 0.00372 | 0.01244 |
+| amplitude | 0.05000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| amplitude | 0.10000 | esp_5 | 0.01592 | 0.01556 |
+| amplitude | 0.10000 | esp_abs_dT | 0.04334 | 0.03146 |
+| amplitude | 0.10000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| amplitude | 0.10000 | esp_ext_dT | 0.00746 | 0.02443 |
+| amplitude | 0.10000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| eixo | 0.00000 | esp_5 | 0.00010 | 0.00116 |
+| eixo | 0.00000 | esp_abs_dT | 0.00024 | 0.00155 |
+| eixo | 0.00000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| eixo | 0.00000 | esp_ext_dT | 0.00016 | 0.00144 |
+| eixo | 0.00000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| eixo | 5.00000 | esp_5 | 0.03775 | 0.00640 |
+| eixo | 5.00000 | esp_abs_dT | 0.03451 | 0.00869 |
+| eixo | 5.00000 | esp_abs_dT_norm | 0.11969 | 0.00759 |
+| eixo | 5.00000 | esp_ext_dT | 0.03272 | 0.00503 |
+| eixo | 5.00000 | esp_ext_dT_norm | 0.08059 | 0.00399 |
+| linha_base | 0.00000 | esp_5 | 0.00010 | 0.00116 |
+| linha_base | 0.00000 | esp_abs_dT | 0.00024 | 0.00155 |
+| linha_base | 0.00000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| linha_base | 0.00000 | esp_ext_dT | 0.00016 | 0.00144 |
+| linha_base | 0.00000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| linha_base | 0.05000 | esp_5 | 0.07124 | 0.00581 |
+| linha_base | 0.05000 | esp_abs_dT | 0.03084 | 0.01272 |
+| linha_base | 0.05000 | esp_abs_dT_norm | 0.03425 | 0.03609 |
+| linha_base | 0.05000 | esp_ext_dT | 0.02102 | 0.01074 |
+| linha_base | 0.05000 | esp_ext_dT_norm | 0.01862 | 0.00997 |
+| ruido | 0.00000 | esp_5 | 0.00010 | 0.00116 |
+| ruido | 0.00000 | esp_abs_dT | 0.00024 | 0.00155 |
+| ruido | 0.00000 | esp_abs_dT_norm | 0.00026 | 0.00152 |
+| ruido | 0.00000 | esp_ext_dT | 0.00016 | 0.00144 |
+| ruido | 0.00000 | esp_ext_dT_norm | 0.00020 | 0.00152 |
+| ruido | 0.05000 | esp_5 | 0.11467 | 0.00328 |
+| ruido | 0.05000 | esp_abs_dT | 0.15557 | 0.00814 |
+| ruido | 0.05000 | esp_abs_dT_norm | 0.55193 | 0.01996 |
+| ruido | 0.05000 | esp_ext_dT | 0.19391 | 0.00792 |
+| ruido | 0.05000 | esp_ext_dT_norm | 0.33471 | 0.01540 |
+
+Cobertura média do intervalo ±2σ do GP (ideal ≈ 0,95):
+
+| perturbacao | intensidade | cobertura_2sigma |
+|---|---|---|
+| amplitude | 0.000 | 0.812 |
+| amplitude | 0.010 | 0.592 |
+| amplitude | 0.020 | 0.588 |
+| amplitude | 0.050 | 0.585 |
+| amplitude | 0.100 | 0.586 |
+| eixo | 0.000 | 0.812 |
+| eixo | 0.500 | 0.208 |
+| eixo | 1.000 | 0.206 |
+| eixo | 2.000 | 0.207 |
+| eixo | 5.000 | 0.206 |
+| linha_base | 0.000 | 0.812 |
+| linha_base | 0.005 | 0.596 |
+| linha_base | 0.010 | 0.592 |
+| linha_base | 0.020 | 0.591 |
+| linha_base | 0.050 | 0.633 |
+| ruido | 0.000 | 0.812 |
+| ruido | 0.005 | 0.865 |
+| ruido | 0.010 | 0.865 |
+| ruido | 0.020 | 0.865 |
+| ruido | 0.050 | 0.864 |
+
+
+
+![MAE e cobertura do GP sob perturbações](figuras/4_12_robustez_GP_SVR.png)
+*MAE e cobertura do GP sob perturbações*
+
 ## Etapa C — curvas sintéticas
 
 ### Fidelidade das curvas sintéticas (seção 5.2)
@@ -416,7 +500,7 @@ Os valores de referência do relatório técnico vêm de uma execução **rápid
 ## Arquivos desta rodada
 
 - Pasta da rodada: `C:\Users\Manoel\Desktop\mestrado 2026\Projeto\Code\nanossensor_ml\resultados\completo_v1`
-- Tabelas: `tabelas/` (34 arquivos CSV, mais LaTeX quando aplicável)
-- Figuras: `figuras/` (13 arquivos PNG)
+- Tabelas: `tabelas/` (37 arquivos CSV, mais LaTeX quando aplicável)
+- Figuras: `figuras/` (14 arquivos PNG)
 - Configuração: `configuracao.json`
 - Registro da execução: `registro_execucao.json`
