@@ -1,0 +1,3 @@
+etapa,secao,protocolo,representacao,modelo,divisao,MAE,RMSE,R2,vies,n,niveis_avaliados
+C,5.5,sem_aumento,esp_5,SVR,-1,0.0008960013377295405,0.0011986850853999973,0.9985631540660396,3.452933583993624e-05,891,"[np.float64(1.0), np.float64(1.01), np.float64(1.02), np.float64(1.03), np.float64(1.04), np.float64(1.05), np.float64(1.06), np.float64(1.07), np.float64(1.08), np.float64(1.09), np.float64(1.1)]"
+C,5.5,com_aumento_MLP,esp_5,SVR,-1,0.0008086019385498183,0.0010912762240526592,0.9988091162028174,-2.109942244422698e-05,891,"[np.float64(1.0), np.float64(1.01), np.float64(1.02), np.float64(1.03), np.float64(1.04), np.float64(1.05), np.float64(1.06), np.float64(1.07), np.float64(1.08), np.float64(1.09), np.float64(1.1)]"
