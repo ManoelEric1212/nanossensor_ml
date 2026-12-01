@@ -46,3 +46,27 @@ parametros: {{USAR_GP: true, ROB_SPLITS: 1, ROB_REPETICOES: 1, REPS_ROB_GP: [esp
     d = ctx.reg.da_secao("4.12")
     assert set(d["modelo"]) == {"SVR", "GP"}
     assert d[d["modelo"] == "GP"]["cobertura_2sigma"].between(0, 1).all()
+
+
+def test_aplicacao_concentracao(tmp_path):
+    niveis = [1.36, 1.38, 1.40, 1.42, 1.44, 1.46]
+    base = gerar_base(tmp_path / "dados" / "c.csv", raios=range(50, 121, 10), alturas=range(110, 171, 20), niveis=niveis)
+    (tmp_path / "config").mkdir(); yml = tmp_path / "config" / "c.yaml"
+    yml.write_text(f"""modo: rapido
+campanha: combustivel_teste
+dados: {{fonte: local, arquivo: "{base.as_posix()}"}}
+saida: "{(tmp_path / 'resultados').as_posix()}"
+parametros: {{ARVORES: 10, MLP_ITER: 20, REPS_APLICACAO: [esp_ext_abs, esp_ext_abs_norm]}}
+""", encoding="utf-8")
+    ctx = executar(carregar_config(yml, raiz=tmp_path), secoes=["8.2"], rodada="a")
+    app = ctx.reg.da_secao("8.2"); app = app[app["etapa"] == "APP"]
+    assert set(app["protocolo"]) == {"concentracao_geometria_nova", "concentracao_loo_nivel", "concentracao_combinado"}
+    assert (app["indices_fora_da_faixa"] > 0).all()            # 1,46 fica fora da calibração de Nita
+    assert (app["MAE_pp_com_5C"] >= 0).all() and app["MAE"].notna().all()
+    assert (ctx.saida / "tabelas" / "8_2_concentracao_etanol.csv").exists()
+
+
+def test_aplicacao_nao_roda_na_faixa_do_ar(ctx):
+    from nanossensor.aplicacao import secao_8_2
+    secao_8_2(ctx)
+    assert len(ctx.reg.da_secao("8.2")) == 0

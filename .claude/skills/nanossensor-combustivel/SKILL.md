@@ -37,6 +37,11 @@ description: Aplicação do projeto de nanossensores ao controle de qualidade de
 Só partículas com ressonância no visível (≤ 750 nm em toda a faixa dos combustíveis). Não reintroduzir partículas grandes
 sem nova decisão; justificativa em `docs/piloto/DECISAO_ESCOPO.md`.
 
+## Sprint 4 (aplicação)
+`nanossensor rodar --config config/combustivel_p1_rapido.yaml --rodada p1_rapido` (depois o completo). A seção 8.2 dá o erro
+em pontos percentuais de etanol; a tabela `8_2_concentracao_etanol.csv` é o resultado central de H5. A base da faixa do ar
+(v1) não deve ser misturada com a dos combustíveis (v2).
+
 ## Comandos
 * `nanossensor viabilidade --erro 0.0013 --temperatura 20`
 * `nanossensor viabilidade --rodada resultados/<rodada>` (grava `tabelas/8_0_viabilidade_combustivel.csv`)

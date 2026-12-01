@@ -115,3 +115,8 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
   encostada na borda; ΔR/ΔT dependem do domínio). Ver `docs/verificacao/RESULTADO_V1.md`. Conclusões de ML (H1–H4)
   seguem válidas; valores físicos absolutos têm incerteza numérica. A campanha dos combustíveis deve usar a **v2**,
   depois do teste `convergencia_v2`. Não misturar v1 e v2 numa mesma base de treino.
+- **Campanha parte 1 concluída** (v2, 22 geometrias × n 1,36…1,46 passo 0,02, 200 λ; 4,5 FC). Base local:
+  `dados/dataset_long_campanha_p1.csv`. Configs: `config/combustivel_p1_rapido.yaml` e `..._completo.yaml`.
+- **Sprint 4:** seção 8.2 (`aplicacao.py`) converte índice → concentração de etanol (Nita, 20 °C) e reporta erro em pp
+  (MAE, RMSE, p95, viés) nos três protocolos, com temperatura não compensada de 0,5 a 5 °C. Nova entrada `esp_ext_abs`
+  (extinção + absorção, os sinais mais convergidos na v2).
