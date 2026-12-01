@@ -70,3 +70,30 @@ def test_aplicacao_nao_roda_na_faixa_do_ar(ctx):
     from nanossensor.aplicacao import secao_8_2
     secao_8_2(ctx)
     assert len(ctx.reg.da_secao("8.2")) == 0
+
+
+def test_geometrias_intermediarias_sem_grade_original():
+    from nanossensor.etapa_c import geometrias_intermediarias
+    tr = np.array([(r, h) for r in (50, 60, 70) for h in (120, 130, 140)], float)
+    s = geometrias_intermediarias(tr)
+    assert len(s) > 0
+    assert not any((r % 10 == 0) and (h % 10 == 0) for r, h in s)          # nunca na grade original (onde ficam os testes)
+    assert s[:, 0].min() >= 50 and s[:, 0].max() <= 70 and s[:, 1].max() <= 140   # só interpolação
+
+
+def test_secao_5_6(tmp_path):
+    base = gerar_base(tmp_path / "dados" / "c.csv", raios=range(50, 101, 10), alturas=range(110, 171, 20), niveis=[1.36, 1.40, 1.44])
+    (tmp_path / "config").mkdir(); yml = tmp_path / "config" / "c.yaml"
+    yml.write_text(f"""modo: rapido
+campanha: t
+dados: {{fonte: local, arquivo: "{base.as_posix()}"}}
+saida: "{(tmp_path / 'resultados').as_posix()}"
+parametros: {{ARVORES: 10, MLP_ITER: 20, REPS_AUMENTO_GEO: [esp_ext_abs], AUMENTO_GEO_COMBINADO: true}}
+""", encoding="utf-8")
+    ctx = executar(carregar_config(yml, raiz=tmp_path), secoes=["5.6"], rodada="a")
+    d = ctx.reg.da_secao("5.6")
+    assert {"geometria_nova_sem_aumento", "geometria_nova_com_aumento", "combinado_sem_aumento", "combinado_com_aumento"} <= set(d["protocolo"])
+    assert (d.loc[d.protocolo.str.endswith("com_aumento"), "n_geometrias_sinteticas"] > 0).all()
+    assert d.loc[d.protocolo.str.startswith("geometria_nova"), "MAE_pp"].notna().all()
+    # 1,36 está abaixo do etanol puro de Nita (1,3624): sem conversão em concentração quando é o nível retirado
+    assert d.loc[np.isclose(d["nivel_retirado"], 1.36), "MAE_pp"].isna().all()
