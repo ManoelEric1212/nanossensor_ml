@@ -142,10 +142,16 @@ def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
     return t.apply(lambda r: bgs.get(chave(r), "") if r.tipo == "completa" else "", axis=1)
 
 
-def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=True) -> pd.DataFrame:
+def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=True, parte: int | None = None) -> pd.DataFrame:
     """Monta e valida localmente todas as simulações da lista de tarefas (sem acessar a nuvem nem gastar créditos)."""
     c = Campanha(nome, raiz)
     t = pd.read_csv(tarefas_csv)
+    if parte is not None:
+        if "parte" not in t:
+            raise ValueError("A lista de tarefas não tem a coluna 'parte'.")
+        t = t[t["parte"] == parte]
+        if t.empty:
+            raise ValueError(f"Nenhuma tarefa na parte {parte}.")
     for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200),
                         ("fator_run_time", ESPEC_BASE["execucao"]["fator_run_time"])]:
         if col not in t:

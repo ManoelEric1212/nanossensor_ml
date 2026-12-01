@@ -320,7 +320,131 @@ def comparar_ponte(df_nova: pd.DataFrame, df_base: pd.DataFrame, tol_pico_nm=2.0
             pb = pk.parabola(yb, pk.escolher(yb))[0]
             pk_n = Picos(dn["lambda_nm"].to_numpy(float)); yfn = dn[s].to_numpy(float)
             pn = pk_n.parabola(yfn, pk_n.escolher(yfn))[0]
+            passo = float(np.interp(pb, lam_b[1:], np.diff(lam_b)))   # passo local da grade da base perto do pico
+            tol = max(tol_pico_nm, 0.1 * passo)
             linhas.append({"radius_nm": r, "height_nm": h, "n_top": n, "sinal": s, "R2": r2, "erro_rel_max": erro_rel,
-                           "pico_base_nm": pb, "pico_nova_nm": pn, "dif_pico_nm": pn - pb,
-                           "confere": bool(r2 >= r2_min and abs(pn - pb) <= tol_pico_nm)})
+                           "pico_base_nm": pb, "pico_nova_nm": pn, "dif_pico_nm": pn - pb, "tolerancia_pico_nm": tol,
+                           "confere": bool(r2 >= r2_min and abs(pn - pb) <= tol)})
     return pd.DataFrame(linhas)
+
+
+# ------------------------------------------------------------------ campanha (Sprint 3)
+N_CAMPANHA = [round(1.36 + 0.01 * k, 2) for k in range(11)]          # 1,36 … 1,46, mesma estrutura da base do ar
+N_TESTE_CAMPANHA = [1.365, 1.385, 1.405, 1.425, 1.445]              # "concentrações nunca vistas" (teste externo de H5)
+CUSTO_REF_FC = 0.025                                                 # custo por simulação observado no piloto (200 frequências)
+
+
+def candidatos_da_base(df_base: pd.DataFrame) -> pd.DataFrame:
+    """Métricas (S, a, R², FWHM, troca de modo) das geometrias completas da base do ar."""
+    df = _preparar(df_base)
+    niv = df.groupby("geometry_id")["n_top"].nunique(); completas = niv[niv == niv.max()].index
+    df = df[df["geometry_id"].isin(completas) & df["radius_nm"].notna() & df["height_nm"].notna()]
+    return metricas_por_geometria(metricas_por_simulacao(df, sinais=["sigma_ext_um2"]), "ext")
+
+
+def planejar_campanha(cand: pd.DataFrame, saida: Path, limite_nm=750.0, limite_parte1_nm=700.0, n_freqs=200,
+                      indices_teste=N_TESTE_CAMPANHA, n_max=1.46) -> dict:
+    """Campanha na faixa dos combustíveis só com geometrias de ressonância no visível.
+
+    Critério: geometria linear e sem troca de modo na base do ar, com posição prevista do pico de extinção em n = n_max
+    (a + S·n_max, conservadora segundo o piloto) ≤ ``limite_nm``. Parte 1: geometrias ≤ ``limite_parte1_nm`` na grade
+    1,36–1,46; parte 2: índices de teste para todas e a grade das demais. Cada parte tem seus backgrounds, para poder
+    rodar em contas diferentes do Tidy3D.
+    """
+    saida = Path(saida); saida.mkdir(parents=True, exist_ok=True)
+    c = cand.copy(); c["lambda_prevista_nmax_nm"] = c["a_ext_nm"] + c["S_ext_nm_RIU"] * n_max
+    sel = c[(c["R2_ext"] >= CRITERIOS["R2_min"]) & (~c["troca_modo_ext"]) & (c["lambda_prevista_nmax_nm"] <= limite_nm)]
+    sel = sel.sort_values(["radius_nm", "height_nm"]).reset_index(drop=True)
+    sel["parte_grade"] = np.where(sel["lambda_prevista_nmax_nm"] <= limite_parte1_nm, 1, 2)
+    linhas, k = [], 0
+    def add(parte, tipo, uso, r, h, n):
+        nonlocal k; k += 1
+        linhas.append({"tarefa": f"C{k:04d}", "parte": parte, "tipo": tipo, "uso_do_indice": uso, "family": "cylinder",
+                       "radius_nm": r, "height_nm": h, "n_top": n, "n_freqs": n_freqs, "lambda_min_nm": 400, "lambda_max_nm": 1200})
+    for g in sel.itertuples():
+        for n in N_CAMPANHA:
+            add(int(g.parte_grade), "completa", "grade", g.radius_nm, g.height_nm, n)
+        for n in indices_teste:
+            add(2, "completa", "teste", g.radius_nm, g.height_nm, n)
+    t = pd.DataFrame(linhas)
+    for parte in sorted(t["parte"].unique()):
+        for n in sorted(t.loc[t["parte"] == parte, "n_top"].unique()):
+            usos = t.loc[(t["parte"] == parte) & (t["n_top"] == n), "uso_do_indice"].iloc[0]
+            add(int(parte), "background", usos, np.nan, np.nan, n)
+    t = pd.DataFrame(linhas)
+    resumo = t.groupby(["parte", "tipo"]).size().unstack(fill_value=0)
+    resumo["custo_estimado_FC"] = resumo.sum(axis=1) * CUSTO_REF_FC
+    sel.to_csv(saida / "geometrias_campanha.csv", index=False); t.to_csv(saida / "campanha_tarefas.csv", index=False)
+    resumo.to_csv(saida / "resumo_partes.csv")
+    (saida / "PROTOCOLO_CAMPANHA.md").write_text(_protocolo_campanha(sel, resumo, limite_nm, limite_parte1_nm, indices_teste),
+                                                 encoding="utf-8")
+    return {"geometrias": sel, "tarefas": t, "resumo": resumo}
+
+
+def _protocolo_campanha(sel, resumo, limite_nm, limite_p1, teste) -> str:
+    cal = CalibracaoNita()
+    conv = ", ".join(f"{n:.3f} ≈ {100 * float(np.clip(cal.concentracao(n, 20), 0, 1)):.0f}%" for n in teste)
+    linhas = "\n".join(f"| {int(p)} | {int(r.get('completa', 0))} | {int(r.get('background', 0))} | {r['custo_estimado_FC']:.1f} |"
+                       for p, r in resumo.iterrows())
+    return f"""# Campanha na faixa dos combustíveis (ressonância no visível)
+
+## Critério de escopo
+Geometrias lineares e sem troca de modo na base do ar, com pico de extinção previsto em n = 1,46 abaixo de {limite_nm:g} nm
+(previsão a + S·n, conservadora no piloto). Partículas grandes ficam fora: ver `docs/piloto/DECISAO_ESCOPO.md`.
+Selecionadas: **{len(sel)} geometrias** (raios {sel.radius_nm.min():g}–{sel.radius_nm.max():g} nm,
+alturas {sel.height_nm.min():g}–{sel.height_nm.max():g} nm, S no ar {sel.S_ext_nm_RIU.min():.0f}–{sel.S_ext_nm_RIU.max():.0f} nm/RIU).
+
+## Índices
+* Grade: 1,36 a 1,46, passo 0,01 (11 níveis, mesma estrutura da base do ar).
+* Teste (nunca usados no treino; concentrações de etanol aproximadas, Nita et al., 20 °C): {conv}.
+
+## Partes (cada uma com seus backgrounds; podem rodar em contas diferentes)
+| Parte | Completas | Backgrounds | Custo estimado (FC) |
+|---|---|---|---|
+{linhas}
+
+Parte 1: geometrias com pico previsto ≤ {limite_p1:g} nm, na grade. Parte 2: índices de teste de todas as geometrias e grade
+das geometrias entre {limite_p1:g} e {limite_nm:g} nm. A parte 1 sozinha já é uma base completa.
+
+## Como rodar
+```bash
+nanossensor simular preparar --tarefas docs/campanha/campanha_tarefas.csv --parte 1 --campanha campanha_p1
+nanossensor simular enviar   --campanha campanha_p1 --max-creditos 7
+nanossensor simular status   --campanha campanha_p1
+nanossensor simular baixar   --campanha campanha_p1
+```
+Parte 2: o mesmo com `--parte 2 --campanha campanha_p2` (trocando a chave no `.env`, se for outra conta; cada campanha
+precisa ser enviada e baixada com a mesma conta).
+"""
+
+
+# ------------------------------------------------------------------ verificação numérica
+def analisar_verificacao(df: pd.DataFrame, saida: Path | None = None, malha_ref=5.0, dominio_ref=1.0) -> pd.DataFrame:
+    """Compara malha fina e domínio maior com a configuração padrão (mesma geometria e índice).
+
+    Para cada sinal: R², erro relativo máximo e deslocamento do pico (parabólico). A configuração padrão está convergida
+    se as variações forem pequenas frente às diferenças que o modelo precisa distinguir (≈2,3 nm por 0,01 de índice).
+    """
+    from .representacoes import SINAIS
+    df = _preparar(df); linhas = []
+    for (r, h, n), d in df.groupby(["radius_nm", "height_nm", "n_top"]):
+        ref = d[np.isclose(d["malha_xy_nm"], malha_ref) & np.isclose(d["fator_dominio"], dominio_ref)].sort_values("lambda_nm")
+        if ref.empty:
+            continue
+        pk = Picos(ref["lambda_nm"].to_numpy(float))
+        for (mal, dom), dv in d.groupby(["malha_xy_nm", "fator_dominio"]):
+            if np.isclose(mal, malha_ref) and np.isclose(dom, dominio_ref):
+                continue
+            dv = dv.sort_values("lambda_nm")
+            for s in SINAIS:
+                y0 = ref[s].to_numpy(float); y1 = np.interp(ref["lambda_nm"], dv["lambda_nm"], dv[s].to_numpy(float))
+                r2 = 1 - np.sum((y0 - y1) ** 2) / np.sum((y0 - y0.mean()) ** 2)
+                p0 = pk.parabola(y0, pk.escolher(y0))[0]; p1 = pk.parabola(y1, pk.escolher(y1))[0]
+                linhas.append({"radius_nm": r, "height_nm": h, "n_top": n, "variacao": "malha fina" if not np.isclose(mal, malha_ref) else "domínio maior",
+                               "malha_xy_nm": mal, "fator_dominio": dom, "sinal": s, "R2": r2,
+                               "erro_rel_max": float(np.max(np.abs(y0 - y1)) / max(np.max(np.abs(y0)), 1e-30)),
+                               "desloc_pico_nm": p1 - p0})
+    tab = pd.DataFrame(linhas)
+    if saida is not None and len(tab):
+        saida = Path(saida); saida.mkdir(parents=True, exist_ok=True); tab.to_csv(saida / "verificacao_convergencia.csv", index=False)
+    return tab

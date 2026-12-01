@@ -66,3 +66,31 @@ def test_planejar_uma_geometria(tmp_path):
     base = pd.read_csv(gerar_base(tmp_path / "base.csv"))
     res = planejar(base, tmp_path / "p", geometrias=ler_geometrias(["140x100"]))
     assert len(res["escolhidas"]) == 1 and (res["verificacao"]["radius_nm"].dropna() == 140).all()
+
+
+def test_planejar_campanha_partes(tmp_path):
+    from nanossensor.piloto import candidatos_da_base, planejar_campanha, N_CAMPANHA, N_TESTE_CAMPANHA
+    cand = candidatos_da_base(pd.read_csv(gerar_base(tmp_path / "base.csv")))
+    lim = float((cand["a_ext_nm"] + cand["S_ext_nm_RIU"] * 1.46).quantile(0.6))
+    res = planejar_campanha(cand, tmp_path / "c", limite_nm=lim, limite_parte1_nm=lim - 30)
+    t, g = res["tarefas"], res["geometrias"]
+    assert len(g) > 0 and (g["lambda_prevista_nmax_nm"] <= lim).all()
+    comp = t[t.tipo == "completa"]
+    assert len(comp) == len(g) * (len(N_CAMPANHA) + len(N_TESTE_CAMPANHA))
+    assert set(comp.loc[comp.uso_do_indice == "teste", "parte"]) == {2}
+    for parte, d in t.groupby("parte"):   # cada parte tem background para todos os seus índices
+        assert set(d.loc[d.tipo == "completa", "n_top"]) == set(d.loc[d.tipo == "background", "n_top"])
+
+
+def test_analisar_verificacao(tmp_path):
+    from nanossensor.piloto import analisar_verificacao
+    b = pd.read_csv(gerar_base(tmp_path / "b.csv", raios=[60], alturas=[170], niveis=[1.00, 1.45]))
+    b = b[(b.radius_nm == 60) & (b.height_nm == 170)]
+    partes = []
+    for mal, dom, fator in [(5.0, 1.0, 1.0), (2.5, 1.0, 1.001), (5.0, 1.5, 1.0)]:
+        d = b.copy(); d["malha_xy_nm"] = mal; d["fator_dominio"] = dom; d["sim_id"] = d["sim_id"] + f"_{mal}_{dom}"
+        for s in ["sigma_ext_um2", "sigma_scat_um2", "sigma_abs_um2", "delta_tran_um2", "delta_refl_um2"]:
+            d[s] = d[s] * fator
+        partes.append(d)
+    tab = analisar_verificacao(pd.concat(partes), tmp_path / "v")
+    assert set(tab["variacao"]) == {"malha fina", "domínio maior"} and tab["R2"].min() > 0.99

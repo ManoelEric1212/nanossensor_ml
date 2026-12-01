@@ -33,6 +33,10 @@ description: Aplicação do projeto de nanossensores ao controle de qualidade de
    `nanossensor ingerir --entrada <saídas> --saida dados/dataset_long_combustivel_piloto.csv`.
 4. `nanossensor analisar-piloto --base dados/dataset_long_combustivel_piloto.csv` → `docs/piloto/analise/DECISAO_PILOTO.md`.
 
+## Escopo atual (decisão do autor)
+Só partículas com ressonância no visível (≤ 750 nm em toda a faixa dos combustíveis). Não reintroduzir partículas grandes
+sem nova decisão; justificativa em `docs/piloto/DECISAO_ESCOPO.md`.
+
 ## Comandos
 * `nanossensor viabilidade --erro 0.0013 --temperatura 20`
 * `nanossensor viabilidade --rodada resultados/<rodada>` (grava `tabelas/8_0_viabilidade_combustivel.csv`)

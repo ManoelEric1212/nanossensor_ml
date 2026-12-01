@@ -54,10 +54,20 @@ def main(argv=None):
     p.add_argument("acao", choices=["verificar-acesso", "preparar", "enviar", "iniciar", "status", "baixar", "reenviar"])
     p.add_argument("--campanha", help="nome da campanha (pasta simulacoes/<campanha>)")
     p.add_argument("--tarefas", help="CSV de tarefas (para 'preparar'), ex.: docs/piloto/piloto_tarefas.csv")
+    p.add_argument("--parte", type=int, help="só as tarefas desta parte (listas de campanha divididas em partes)")
     p.add_argument("--max-creditos", type=float, help="não inicia se o custo estimado passar deste valor")
     p.add_argument("--sim", action="store_true", help="inicia sem pedir confirmação (use com --max-creditos)")
     p.add_argument("--saida-base", help="arquivo da base longa gerada por 'baixar' (padrão: dados/dataset_long_<campanha>.csv)")
     p.add_argument("--copiar-para", help="pasta para copiar a base gerada (ex.: a pasta do Google Drive para computador)")
+    p = sub.add_parser("planejar-campanha", help="Sprint 3: campanha na faixa dos combustíveis com ressonância no visível")
+    p.add_argument("--config", required=True, help="configuração da base do ar (ex.: config/completo.yaml)")
+    p.add_argument("--saida", default="docs/campanha")
+    p.add_argument("--limite-nm", type=float, default=750, help="pico previsto em n = 1,46 abaixo deste valor (visível: 750)")
+    p.add_argument("--limite-parte1-nm", type=float, default=700, help="geometrias da parte 1 (cabe nos créditos atuais)")
+    p.add_argument("--n-freqs", type=int, default=200)
+    p = sub.add_parser("analisar-verificacao", help="convergência: malha fina e domínio maior × configuração padrão")
+    p.add_argument("--base", default="dados/dataset_long_verificacao.csv")
+    p.add_argument("--saida", default="docs/verificacao")
     p = sub.add_parser("comparar-ponte", help="compara simulações novas com as da base nas mesmas condições (r, h, n_top)")
     p.add_argument("--nova", required=True, help="base longa nova (ex.: dados/dataset_long_fumaca.csv)")
     p.add_argument("--base", default="dados/dataset_long_air.csv")
@@ -106,6 +116,16 @@ def main(argv=None):
         print(res["decisao"][cols].round(4).to_string(index=False))
         print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
         return 0
+    if a.cmd == "analisar-verificacao":
+        import pandas as pd
+        from .piloto import analisar_verificacao
+        tab = analisar_verificacao(pd.read_csv(a.base), Path(a.saida))
+        if tab.empty:
+            print("Sem pares configuração padrão × variação na base."); return 1
+        res = tab.groupby(["variacao", "n_top", "sinal"])[["R2", "erro_rel_max", "desloc_pico_nm"]].first().round(5)
+        print(res.to_string()); print(f"\nMaior deslocamento de pico: {tab['desloc_pico_nm'].abs().max():.2f} nm "
+                                      f"(referência: ≈2,3 nm por 0,01 de índice nas partículas do escopo). Gravado em {a.saida}/")
+        return 0
     if a.cmd == "comparar-ponte":
         import pandas as pd
         from .piloto import comparar_ponte
@@ -131,7 +151,7 @@ def main(argv=None):
         if a.acao == "preparar":
             if not a.tarefas:
                 print("Informe --tarefas."); return 1
-            m = sm.preparar(Path(a.tarefas), a.campanha, raiz)
+            m = sm.preparar(Path(a.tarefas), a.campanha, raiz, parte=a.parte)
             print(m["tipo"].value_counts().to_string()); print(f"Simulações montadas e validadas em simulacoes/{a.campanha}/ (nada foi enviado).")
         elif a.acao == "enviar":
             sm.enviar(a.campanha, raiz, max_creditos=a.max_creditos, confirmar=not a.sim)
@@ -188,6 +208,15 @@ def main(argv=None):
     if a.cmd == "baixar-dados":
         from .drive import baixar_base
         baixar_base(cfg); return 0
+    if a.cmd == "planejar-campanha":
+        import pandas as pd
+        from .drive import localizar_base
+        from .piloto import candidatos_da_base, planejar_campanha
+        res = planejar_campanha(candidatos_da_base(pd.read_csv(localizar_base(cfg))), Path(a.saida), a.limite_nm,
+                                a.limite_parte1_nm, a.n_freqs)
+        print(f"{len(res['geometrias'])} geometrias selecionadas.\n"); print(res["resumo"].round(2).to_string())
+        print(f"\nArquivos em {a.saida}/ (veja PROTOCOLO_CAMPANHA.md)")
+        return 0
     if a.cmd == "planejar-piloto":
         import pandas as pd
         from .drive import localizar_base
