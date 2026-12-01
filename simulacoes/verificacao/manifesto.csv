@@ -1,0 +1,13 @@
+tarefa,tipo,estudo,family,radius_nm,height_nm,n_top,n_freqs,malha_xy_nm,fator_dominio,fator_run_time,tarefa_background,arquivo_simulacao,task_id,status,custo_estimado,arquivo_resultado,atualizado_em
+V001,completa,convergencia,cylinder,60.0,170.0,1.0,200,5.0,1.0,20,V002,sims/V001.json,fdve-93b58f49-f280-495b-8dd4-813ef0ce437a,processada,0.025,hdf5/V001.hdf5,2026-12-01T01:33:45
+V002,background,convergencia,cylinder,,,1.0,200,5.0,1.0,20,,sims/V002.json,fdve-3a17866b-ccad-41c4-910e-a30fe451b6cf,baixada,0.025,hdf5/V002.hdf5,2026-12-01T01:33:12
+V003,completa,convergencia,cylinder,60.0,170.0,1.0,200,2.5,1.0,20,V004,sims/V003.json,fdve-33deb496-7cff-4476-83d3-0c40beb3c819,processada,0.06498872281399194,hdf5/V003.hdf5,2026-12-01T01:33:45
+V004,background,convergencia,cylinder,,,1.0,200,2.5,1.0,20,,sims/V004.json,fdve-0fb18b77-fc64-4e2d-99c4-f868ba9f0250,baixada,0.05509908182428662,hdf5/V004.hdf5,2026-12-01T01:33:13
+V005,completa,convergencia,cylinder,60.0,170.0,1.0,200,5.0,1.5,20,V006,sims/V005.json,fdve-baa78dfe-3b84-40c4-97ae-e16f7e34d811,processada,0.025,hdf5/V005.hdf5,2026-12-01T01:33:45
+V006,background,convergencia,cylinder,,,1.0,200,5.0,1.5,20,,sims/V006.json,fdve-84360bd1-f16e-46cb-8450-5284cef05a9e,baixada,0.025,hdf5/V006.hdf5,2026-12-01T01:33:14
+V007,completa,convergencia,cylinder,60.0,170.0,1.45,200,5.0,1.0,20,V008,sims/V007.json,fdve-54a4e151-56d2-4be4-9fa1-0cfe075ec006,processada,0.0,hdf5/V007.hdf5,2026-12-01T01:33:45
+V008,background,convergencia,cylinder,,,1.45,200,5.0,1.0,20,,sims/V008.json,fdve-51e937e1-8200-455b-8593-32f0fb52bb11,baixada,0.0,hdf5/V008.hdf5,2026-12-01T01:33:16
+V009,completa,convergencia,cylinder,60.0,170.0,1.45,200,2.5,1.0,20,V010,sims/V009.json,fdve-32c34cc0-b55c-48f6-be23-a6b55cb3b85f,processada,0.06791850685686439,hdf5/V009.hdf5,2026-12-01T01:33:45
+V010,background,convergencia,cylinder,,,1.45,200,2.5,1.0,20,,sims/V010.json,fdve-c1827400-437b-4573-8d55-354690d69110,baixada,0.05992423009322664,hdf5/V010.hdf5,2026-12-01T01:33:17
+V011,completa,convergencia,cylinder,60.0,170.0,1.45,200,5.0,1.5,20,V012,sims/V011.json,fdve-86e9a15c-b49f-4f37-bc66-ca744d06a4e2,processada,0.025,hdf5/V011.hdf5,2026-12-01T01:33:45
+V012,background,convergencia,cylinder,,,1.45,200,5.0,1.5,20,,sims/V012.json,fdve-bbc585dc-f073-47cf-a8f8-e3d33f3da74c,baixada,0.025,hdf5/V012.hdf5,2026-12-01T01:33:18
