@@ -1,6 +1,6 @@
 # Relatório da rodada `p1_rapido`
 
-*Gerado automaticamente em 01/12/2026 10:07 — modo **rapido**, 2 divisões por geometria, tempo total 2.4 min.*
+*Gerado automaticamente em 01/12/2026 10:21 — modo **rapido**, 2 divisões por geometria, tempo total 0.8 min.*
 
 ## Sobre este relatório
 
@@ -337,7 +337,7 @@ Campanha **combustivel_p1**: os valores de referência do relatório técnico s�
 ## Arquivos desta rodada
 
 - Pasta da rodada: `C:\Users\Manoel\Desktop\mestrado 2026\Projeto\Code\nanossensor_ml\resultados\combustivel_p1\p1_rapido`
-- Tabelas: `tabelas/` (32 arquivos CSV, mais LaTeX quando aplicável)
-- Figuras: `figuras/` (13 arquivos PNG)
+- Tabelas: `tabelas/` (34 arquivos CSV, mais LaTeX quando aplicável)
+- Figuras: `figuras/` (14 arquivos PNG)
 - Configuração: `configuracao.json`
 - Registro da execução: `registro_execucao.json`

@@ -1,5 +1,5 @@
 {
-  "data": "2026-12-01T10:07:56",
+  "data": "2026-12-01T10:21:26",
   "modo": "rapido",
   "python": "3.12.3",
   "numpy": "2.4.6",
@@ -14,22 +14,8 @@
     "linhas_duplicadas": 0,
     "max_residuo_ext_menos_scat_abs": 1.3877787807814457e-17
   },
-  "tempo_total_s": 145.4,
+  "tempo_total_s": 49.7,
   "tempos_s": {
-    "3.2 comparação de regressores (direto)": 54.7,
-    "3.6 curva de aprendizado": 14.0,
-    "3.7 interpolação em n": 12.3,
-    "4.3 regime calibrado": 14.7,
-    "4.4 validação aninhada": 5.8,
-    "4.5 permutação": 0.1,
-    "4.7 leave-one-out": 12.5,
-    "4.8 alternativas": 1.5,
-    "4.9 combinado": 1.0,
-    "4.10 robustez": 1.2,
-    "4.11 sinais mensuráveis": 3.1,
-    "5.2 fidelidade das sintéticas": 17.4,
-    "5.3 protocolos da Etapa C": 0.8,
-    "5.4 poucas geometrias": 5.5,
-    "8.2 concentração de etanol": 0.8
+    "5.6 aumento com geometrias sintéticas": 49.7
   }
 }
