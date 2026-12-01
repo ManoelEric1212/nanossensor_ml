@@ -343,7 +343,7 @@ def candidatos_da_base(df_base: pd.DataFrame) -> pd.DataFrame:
 
 
 def planejar_campanha(cand: pd.DataFrame, saida: Path, limite_nm=750.0, limite_parte1_nm=700.0, n_freqs=200,
-                      indices_teste=N_TESTE_CAMPANHA, n_max=1.46) -> dict:
+                      indices_teste=N_TESTE_CAMPANHA, n_max=1.46, versao="v2", dl_particula_nm=2.0, margem_pml_nm=200.0) -> dict:
     """Campanha na faixa dos combustíveis só com geometrias de ressonância no visível.
 
     Critério: geometria linear e sem troca de modo na base do ar, com posição prevista do pico de extinção em n = n_max
@@ -355,17 +355,28 @@ def planejar_campanha(cand: pd.DataFrame, saida: Path, limite_nm=750.0, limite_p
     c = cand.copy(); c["lambda_prevista_nmax_nm"] = c["a_ext_nm"] + c["S_ext_nm_RIU"] * n_max
     sel = c[(c["R2_ext"] >= CRITERIOS["R2_min"]) & (~c["troca_modo_ext"]) & (c["lambda_prevista_nmax_nm"] <= limite_nm)]
     sel = sel.sort_values(["radius_nm", "height_nm"]).reset_index(drop=True)
-    sel["parte_grade"] = np.where(sel["lambda_prevista_nmax_nm"] <= limite_parte1_nm, 1, 2)
+    sel["grupo"] = np.where(sel["lambda_prevista_nmax_nm"] <= limite_parte1_nm, "principal", "extra")
     linhas, k = [], 0
+    # envelope por parte (v2): domínio, caixas e malha da maior partícula da parte, para compartilhar o background
+    principal = sel[sel["grupo"] == "principal"]
+    env_p = (float(principal["radius_nm"].max()), float(principal["height_nm"].max())) if len(principal) else (np.nan, np.nan)
+    env = {1: env_p, 2: env_p, 3: (float(sel["radius_nm"].max()), float(sel["height_nm"].max()))}
     def add(parte, tipo, uso, r, h, n):
         nonlocal k; k += 1
         linhas.append({"tarefa": f"C{k:04d}", "parte": parte, "tipo": tipo, "uso_do_indice": uso, "family": "cylinder",
-                       "radius_nm": r, "height_nm": h, "n_top": n, "n_freqs": n_freqs, "lambda_min_nm": 400, "lambda_max_nm": 1200})
+                       "radius_nm": r, "height_nm": h, "n_top": n, "n_freqs": n_freqs, "lambda_min_nm": 400, "lambda_max_nm": 1200,
+                       "versao_config": versao, "dl_particula_nm": dl_particula_nm, "margem_pml_nm": margem_pml_nm,
+                       "envelope_radius_nm": env[parte][0] if versao == "v2" else np.nan,
+                       "envelope_height_nm": env[parte][1] if versao == "v2" else np.nan})
+    # parte 1: geometrias principais, índices pares (passo 0,02); parte 2: as mesmas, índices ímpares (primeiro como teste
+    # de interpolação, depois para completar a grade de 0,01); parte 3: índices de teste de todas e geometrias extras.
+    pares = N_CAMPANHA[0::2]
     for g in sel.itertuples():
         for n in N_CAMPANHA:
-            add(int(g.parte_grade), "completa", "grade", g.radius_nm, g.height_nm, n)
+            parte = (1 if n in pares else 2) if g.grupo == "principal" else 3
+            add(parte, "completa", "grade", g.radius_nm, g.height_nm, n)
         for n in indices_teste:
-            add(2, "completa", "teste", g.radius_nm, g.height_nm, n)
+            add(3, "completa", "teste", g.radius_nm, g.height_nm, n)
     t = pd.DataFrame(linhas)
     for parte in sorted(t["parte"].unique()):
         for n in sorted(t.loc[t["parte"] == parte, "n_top"].unique()):
@@ -373,7 +384,10 @@ def planejar_campanha(cand: pd.DataFrame, saida: Path, limite_nm=750.0, limite_p
             add(int(parte), "background", usos, np.nan, np.nan, n)
     t = pd.DataFrame(linhas)
     resumo = t.groupby(["parte", "tipo"]).size().unstack(fill_value=0)
-    resumo["custo_estimado_FC"] = resumo.sum(axis=1) * CUSTO_REF_FC
+    resumo["envelope_raio_x_altura_nm"] = [f"{env[p][0]:g} x {env[p][1]:g}" for p in resumo.index]
+    custo_sim = {p: custo_por_simulacao_v2(*env[p], dl_particula_nm) if versao == "v2" else CUSTO_REF_FC for p in resumo.index}
+    resumo["custo_por_simulacao_FC"] = [custo_sim[p] for p in resumo.index]
+    resumo["custo_estimado_FC"] = (resumo["completa"] + resumo["background"]) * resumo["custo_por_simulacao_FC"]
     sel.to_csv(saida / "geometrias_campanha.csv", index=False); t.to_csv(saida / "campanha_tarefas.csv", index=False)
     resumo.to_csv(saida / "resumo_partes.csv")
     (saida / "PROTOCOLO_CAMPANHA.md").write_text(_protocolo_campanha(sel, resumo, limite_nm, limite_parte1_nm, indices_teste),
@@ -381,11 +395,25 @@ def planejar_campanha(cand: pd.DataFrame, saida: Path, limite_nm=750.0, limite_p
     return {"geometrias": sel, "tarefas": t, "resumo": resumo}
 
 
+# custos observados no teste de convergência (v2, 200 frequências): 60x170 com 2 nm = 0,027 FC; 110x160 com 2 nm = 0,052 FC
+CUSTO_V2_OBSERVADO = {(60, 170, 2.0): 0.027, (110, 160, 2.0): 0.052}
+
+
+def custo_por_simulacao_v2(raio, altura, dl_particula_nm=2.0) -> float:
+    """Custo estimado (FC) por simulação v2: interpola, pelo volume do domínio, os custos observados no teste de convergência."""
+    from .simulacao import geometria_v2
+    vol = lambda r, h: (2 * geometria_v2(r, h)["dominio"][0]) ** 2 * (geometria_v2(r, h)["dominio"][2] - geometria_v2(r, h)["dominio"][1])
+    (r1, h1, _), c1 = list(CUSTO_V2_OBSERVADO.items())[0]; (r2, h2, _), c2 = list(CUSTO_V2_OBSERVADO.items())[1]
+    v, v1, v2 = vol(raio, altura), vol(r1, h1), vol(r2, h2)
+    custo = c1 + (c2 - c1) * (v - v1) / (v2 - v1)
+    return float(max(CUSTO_REF_FC, custo) * (2.0 / dl_particula_nm) ** 3 if dl_particula_nm != 2.0 else max(CUSTO_REF_FC, custo))
+
+
 def _protocolo_campanha(sel, resumo, limite_nm, limite_p1, teste) -> str:
     cal = CalibracaoNita()
     conv = ", ".join(f"{n:.3f} ≈ {100 * float(np.clip(cal.concentracao(n, 20), 0, 1)):.0f}%" for n in teste)
-    linhas = "\n".join(f"| {int(p)} | {int(r.get('completa', 0))} | {int(r.get('background', 0))} | {r['custo_estimado_FC']:.1f} |"
-                       for p, r in resumo.iterrows())
+    linhas = "\n".join(f"| {int(p)} | {int(r.get('completa', 0))} | {int(r.get('background', 0))} | {r['envelope_raio_x_altura_nm']} | "
+                       f"{r['custo_estimado_FC']:.1f} |" for p, r in resumo.iterrows())
     return f"""# Campanha na faixa dos combustíveis (ressonância no visível)
 
 ## Critério de escopo
@@ -399,22 +427,27 @@ alturas {sel.height_nm.min():g}–{sel.height_nm.max():g} nm, S no ar {sel.S_ext
 * Teste (nunca usados no treino; concentrações de etanol aproximadas, Nita et al., 20 °C): {conv}.
 
 ## Partes (cada uma com seus backgrounds; podem rodar em contas diferentes)
-| Parte | Completas | Backgrounds | Custo estimado (FC) |
-|---|---|---|---|
+Configuração **v2** (convergida no teste `docs/verificacao_v2/`): malha de 2 nm na partícula, 200 nm até a PML. Em cada
+parte, domínio, caixas e malha são os da maior partícula (envelope), para que um background por índice sirva a todas.
+
+| Parte | Completas | Backgrounds | Envelope (raio x altura, nm) | Custo estimado (FC) |
+|---|---|---|---|---|
 {linhas}
 
-Parte 1: geometrias com pico previsto ≤ {limite_p1:g} nm, na grade. Parte 2: índices de teste de todas as geometrias e grade
-das geometrias entre {limite_p1:g} e {limite_nm:g} nm. A parte 1 sozinha já é uma base completa.
+* **Parte 1:** geometrias com pico previsto ≤ {limite_p1:g} nm, índices pares (1,36; 1,38; …; 1,46). Já é uma base utilizável.
+* **Parte 2:** as mesmas geometrias, índices ímpares (1,37; …; 1,45): primeiro teste de interpolação (índices nunca vistos),
+  depois completam a grade de 0,01.
+* **Parte 3:** índices de teste (1,365 … 1,445) de todas as geometrias e a grade das geometrias entre {limite_p1:g} e {limite_nm:g} nm.
 
 ## Como rodar
 ```bash
 nanossensor simular preparar --tarefas docs/campanha/campanha_tarefas.csv --parte 1 --campanha campanha_p1
-nanossensor simular enviar   --campanha campanha_p1 --max-creditos 7
+nanossensor simular enviar   --campanha campanha_p1 --max-creditos 6
 nanossensor simular status   --campanha campanha_p1
 nanossensor simular baixar   --campanha campanha_p1
 ```
-Parte 2: o mesmo com `--parte 2 --campanha campanha_p2` (trocando a chave no `.env`, se for outra conta; cada campanha
-precisa ser enviada e baixada com a mesma conta).
+Partes 2 e 3: o mesmo com `--parte 2 --campanha campanha_p2` e `--parte 3 --campanha campanha_p3` (trocando a chave no
+`.env`, se for outra conta; cada campanha precisa ser enviada e baixada com a mesma conta).
 """
 
 
