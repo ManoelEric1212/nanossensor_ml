@@ -1,7 +1,7 @@
 """Orquestra a execução das seções, com retomada: seções já concluídas na mesma rodada são carregadas, não recalculadas."""
 from __future__ import annotations
 
-from . import etapa_a, etapa_b, etapa_c, teste_externo
+from . import etapa_a, etapa_b, etapa_c, teste_externo, aplicacao
 from .config import SECOES, DESCRICAO_SECOES
 from .consolidacao import consolidar
 from .contexto import Contexto
@@ -11,7 +11,7 @@ FUNCOES = {
     "4.3": etapa_b.secao_4_3, "4.4": etapa_b.secao_4_4, "4.5": etapa_b.secao_4_5, "4.6": etapa_b.secao_4_6, "4.7": etapa_b.secao_4_7,
     "4.8": etapa_b.secao_4_8, "4.9": etapa_b.secao_4_9, "4.10": etapa_b.secao_4_10, "4.11": etapa_b.secao_4_11, "4.12": etapa_b.secao_4_12,
     "5.2": etapa_c.secao_5_2, "5.3": etapa_c.secao_5_3, "5.4": etapa_c.secao_5_4, "5.5": etapa_c.secao_5_5,
-    "6": teste_externo.secao_6,
+    "6": teste_externo.secao_6, "8.2": aplicacao.secao_8_2,
 }
 assert set(FUNCOES) == set(SECOES)
 

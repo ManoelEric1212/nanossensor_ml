@@ -15,6 +15,7 @@ SECOES = [
     "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "4.10", "4.11", "4.12",  # Etapa B
     "5.2", "5.3", "5.4", "5.5",                        # Etapa C
     "6",                                               # teste externo
+    "8.2",                                             # aplicação: concentração de etanol
 ]
 
 DESCRICAO_SECOES = {
@@ -38,6 +39,7 @@ DESCRICAO_SECOES = {
     "5.4": "Etapa C — poucas geometrias FDTD",
     "5.5": "Etapa C — aumento com índices intermediários",
     "6": "Teste externo com as geometrias incompletas",
+    "8.2": "Aplicação — erro de concentração de etanol (pp), com e sem temperatura não compensada",
 }
 
 PADROES = {

@@ -20,12 +20,14 @@ NOME_PT = {"sigma_ext_um2": "Extinção", "sigma_scat_um2": "Espalhamento", "sig
 COMBOS = {"esp_5": SINAIS, "esp_3": SINAIS[:3], "esp_ext": SINAIS[:1],
           "esp_ext_dT": ["sigma_ext_um2", "delta_tran_um2"], "esp_ext_scat": ["sigma_ext_um2", "sigma_scat_um2"],
           # sinais mais fáceis de medir (sugestão do coorientador): transmissão e absorção/extinção
-          "esp_dT": ["delta_tran_um2"], "esp_abs": ["sigma_abs_um2"], "esp_abs_dT": ["sigma_abs_um2", "delta_tran_um2"]}
+          "esp_dT": ["delta_tran_um2"], "esp_abs": ["sigma_abs_um2"], "esp_abs_dT": ["sigma_abs_um2", "delta_tran_um2"],
+          # extinção + absorção: os dois sinais mais convergidos na configuração v2
+          "esp_ext_abs": ["sigma_ext_um2", "sigma_abs_um2"]}
 
 # Representações "mensuráveis" e suas versões normalizadas (cada curva dividida pelo seu máximo absoluto).
 # A versão normalizada guarda só forma e posição das bandas: imita uma medida em que a amplitude absoluta
 # (densidade de partículas, potência da fonte) não é conhecida.
-SINAIS_MENSURAVEIS = ["esp_dT", "esp_abs", "esp_abs_dT", "esp_ext", "esp_ext_dT"]
+SINAIS_MENSURAVEIS = ["esp_dT", "esp_abs", "esp_abs_dT", "esp_ext", "esp_ext_dT", "esp_ext_abs"]
 
 
 def normalizar_por_curva(C: np.ndarray) -> np.ndarray:
