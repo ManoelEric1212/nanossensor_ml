@@ -20,3 +20,10 @@ com o índice. ΔR e ΔT foram redefinidos na v2 (área fixa) e não são compar
 
 ## Custo real
 Teste completo: 0,74 FC. Por simulação (200 frequências): 60 × 170 com 2 nm, 0,027 FC; 110 × 160 com 2 nm, 0,052 FC.
+
+## Aviso do Tidy3D sobre a fonte TFSF
+Na v2 o refino local torna a grade não uniforme em x e y, e o Tidy3D avisa que o cancelamento do campo incidente na região
+de campo espalhado pode não ser ideal. O background usa a mesma grade e a mesma fonte, então o campo incidente residual é
+praticamente igual nas duas simulações e se cancela na subtração (sinais = completa − background). A convergência e a ponte
+com a base do ar foram consistentes com essa configuração. A verificar: a razão entre o fluxo de espalhamento do background
+(campo residual) e o da simulação completa deve ser pequena. Declarar como limitação.

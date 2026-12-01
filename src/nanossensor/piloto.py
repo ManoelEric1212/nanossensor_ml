@@ -536,3 +536,44 @@ def analisar_convergencia_v2(df: pd.DataFrame, saida: Path | None = None) -> pd.
     if saida is not None and len(tab):
         Path(saida).mkdir(parents=True, exist_ok=True); tab.to_csv(Path(saida) / "convergencia_v2.csv", index=False)
     return tab
+
+
+# ------------------------------------------------------------------ adensamento de uma campanha
+def planejar_adensamento(geometrias: list[tuple[float, float]], saida: Path, envelope=(80.0, 170.0), niveis=None,
+                         n_freqs=200, dl_particula_nm=2.0, margem_pml_nm=200.0, prefixo="D") -> pd.DataFrame:
+    """Simulações de geometrias adicionais com a MESMA configuração de uma campanha (v2, envelope, índices), para que
+    possam ser juntadas à base dela. Inclui um background por índice."""
+    niveis = list(niveis or N_CAMPANHA[0::2]); linhas, k = [], 0
+    def add(tipo, r, h, n):
+        nonlocal k; k += 1
+        linhas.append({"tarefa": f"{prefixo}{k:03d}", "parte": 1, "tipo": tipo, "uso_do_indice": "grade", "family": "cylinder",
+                       "radius_nm": r, "height_nm": h, "n_top": n, "n_freqs": n_freqs, "lambda_min_nm": 400, "lambda_max_nm": 1200,
+                       "versao_config": "v2", "dl_particula_nm": dl_particula_nm, "margem_pml_nm": margem_pml_nm,
+                       "envelope_radius_nm": envelope[0], "envelope_height_nm": envelope[1]})
+    for r, h in geometrias:
+        if r > envelope[0] or h > envelope[1]:
+            raise ValueError(f"Geometria {r:g}x{h:g} maior que o envelope {envelope[0]:g}x{envelope[1]:g}.")
+        for n in niveis:
+            add("completa", r, h, n)
+    for n in niveis:
+        add("background", np.nan, np.nan, n)
+    t = pd.DataFrame(linhas)
+    saida = Path(saida); saida.mkdir(parents=True, exist_ok=True); t.to_csv(saida / "adensamento_tarefas.csv", index=False)
+    return t
+
+
+def juntar_bases(bases: list[pd.DataFrame]) -> pd.DataFrame:
+    """Junta bases longas de campanhas compatíveis (mesma versão, malha, envelope, nº de λ); recusa se divergirem."""
+    cols = [c for c in ["versao_config", "dl_particula_nm", "margem_pml_nm", "envelope_radius_nm", "envelope_height_nm"] if all(c in b for b in bases)]
+    assinaturas = []
+    for b in bases:
+        a = {c: tuple(sorted(b[c].dropna().astype(str).unique())) for c in cols}
+        a["n_lambda"] = int(b.groupby("sim_id")["lambda_nm"].nunique().max())
+        assinaturas.append(a)
+    if any(a != assinaturas[0] for a in assinaturas[1:]):
+        raise ValueError(f"Bases com configurações diferentes; não devem ser juntadas: {assinaturas}")
+    df = pd.concat(bases, ignore_index=True)
+    rep = df.groupby(["radius_nm", "height_nm", "n_top"])["sim_id"].nunique()
+    if (rep > 1).any():
+        raise ValueError(f"Condições repetidas entre as bases: {list(rep[rep > 1].index[:5])}")
+    return df

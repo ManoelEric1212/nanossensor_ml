@@ -97,3 +97,19 @@ parametros: {{ARVORES: 10, MLP_ITER: 20, REPS_AUMENTO_GEO: [esp_ext_abs], AUMENT
     assert d.loc[d.protocolo.str.startswith("geometria_nova"), "MAE_pp"].notna().all()
     # 1,36 está abaixo do etanol puro de Nita (1,3624): sem conversão em concentração quando é o nível retirado
     assert d.loc[np.isclose(d["nivel_retirado"], 1.36), "MAE_pp"].isna().all()
+
+
+def test_secao_5_7_mapa(tmp_path):
+    base = gerar_base(tmp_path / "dados" / "c.csv", raios=range(50, 81, 10), alturas=range(120, 161, 20), niveis=[1.38, 1.40, 1.42])
+    (tmp_path / "config").mkdir(); yml = tmp_path / "config" / "c.yaml"
+    yml.write_text(f"""modo: rapido
+campanha: t
+dados: {{fonte: local, arquivo: "{base.as_posix()}"}}
+saida: "{(tmp_path / 'resultados').as_posix()}"
+parametros: {{ARVORES: 10, MLP_ITER: 20, REPS_MAPA: [esp_ext_abs]}}
+""", encoding="utf-8")
+    ctx = executar(carregar_config(yml, raiz=tmp_path), secoes=["5.7"], rodada="m")
+    d = ctx.reg.da_secao("5.7")
+    n_geo = ctx.sims[ctx.MOD]["geometry_id"].nunique()
+    assert len(d) == 2 * n_geo and d["MAE_pp"].notna().all() and (d["vizinhos_treino"] >= 0).all()
+    assert (ctx.saida / "figuras" / "5_7_mapa_por_geometria.png").exists()

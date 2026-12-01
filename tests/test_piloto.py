@@ -1,4 +1,5 @@
 """Planejamento e análise do piloto de combustíveis; ingestão de novas simulações."""
+import pytest
 import numpy as np
 import pandas as pd
 from nanossensor.sintetica import gerar_base
@@ -109,3 +110,23 @@ def test_analisar_convergencia_v2(tmp_path):
     tab = analisar_convergencia_v2(pd.concat(partes))
     assert set(tab["comparada"]) == {"dl=2 nm, margem=200 nm", "dl=3 nm, margem=200 nm", "dl=2 nm, margem=400 nm"}
     assert (tab["referencia"] == "dl=1 nm, margem=200 nm").all()
+
+
+def test_planejar_adensamento_e_juntar(tmp_path):
+    from nanossensor.piloto import planejar_adensamento, juntar_bases
+    t = planejar_adensamento([(70, 100), (65, 105)], tmp_path / "a")
+    assert (t.tipo == "completa").sum() == 12 and (t.tipo == "background").sum() == 6
+    assert (t["envelope_radius_nm"] == 80).all() and (t["versao_config"] == "v2").all()
+    with pytest.raises(ValueError, match="envelope"):
+        planejar_adensamento([(90, 100)], tmp_path / "b")
+    a = pd.read_csv(gerar_base(tmp_path / "x.csv", raios=[50], alturas=[130], niveis=[1.36, 1.38]))
+    b = pd.read_csv(gerar_base(tmp_path / "y.csv", raios=[70], alturas=[100], niveis=[1.36, 1.38]))
+    a = a[(a.radius_nm == 50) & (a.height_nm == 130)]; b = b[(b.radius_nm == 70) & (b.height_nm == 100)]
+    for d in (a, b):
+        d["versao_config"] = "v2"; d["envelope_radius_nm"] = 80.0
+    assert juntar_bases([a, b])[["radius_nm", "height_nm"]].drop_duplicates().shape[0] == 2
+    b2 = b.copy(); b2["envelope_radius_nm"] = 110.0
+    with pytest.raises(ValueError, match="configurações diferentes"):
+        juntar_bases([a, b2])
+    with pytest.raises(ValueError, match="repetidas"):
+        juntar_bases([a, a.assign(sim_id=a["sim_id"] + "x")])

@@ -73,6 +73,13 @@ def main(argv=None):
     p = sub.add_parser("analisar-convergencia", help="compara as configurações v2 com a mais refinada")
     p.add_argument("--base", default="dados/dataset_long_convergencia_v2.csv")
     p.add_argument("--saida", default="docs/verificacao_v2")
+    p = sub.add_parser("planejar-adensamento", help="geometrias extras com a mesma configuração de uma campanha")
+    p.add_argument("--geometrias", nargs="+", required=True, help="raio x altura em nm (ex.: 70x100 65x105)")
+    p.add_argument("--envelope", default="80x170", help="envelope da campanha (padrão: o da parte 1)")
+    p.add_argument("--saida", default="docs/adensamento")
+    p = sub.add_parser("juntar-bases", help="junta bases longas de campanhas compatíveis")
+    p.add_argument("--entrada", nargs="+", required=True)
+    p.add_argument("--saida", required=True)
     p = sub.add_parser("comparar-ponte", help="compara simulações novas com as da base nas mesmas condições (r, h, n_top)")
     p.add_argument("--nova", required=True, help="base longa nova (ex.: dados/dataset_long_fumaca.csv)")
     p.add_argument("--base", default="dados/dataset_long_air.csv")
@@ -144,6 +151,17 @@ def main(argv=None):
         print(res.to_string()); print(f"\nMaior deslocamento de pico: {tab['desloc_pico_nm'].abs().max():.2f} nm "
                                       f"(referência: ≈2,3 nm por 0,01 de índice nas partículas do escopo). Gravado em {a.saida}/")
         return 0
+    if a.cmd == "planejar-adensamento":
+        from .piloto import planejar_adensamento, ler_geometrias
+        t = planejar_adensamento(ler_geometrias(a.geometrias), Path(a.saida), envelope=ler_geometrias([a.envelope])[0])
+        print(t.groupby("tipo").size().to_string()); print(f"\nTarefas em {a.saida}/adensamento_tarefas.csv"); return 0
+    if a.cmd == "juntar-bases":
+        import pandas as pd
+        from .piloto import juntar_bases
+        df = juntar_bases([pd.read_csv(e) for e in a.entrada])
+        Path(a.saida).parent.mkdir(parents=True, exist_ok=True); df.to_csv(a.saida, index=False)
+        geos = df[["radius_nm", "height_nm"]].drop_duplicates()
+        print(f"{df['sim_id'].nunique()} simulações, {len(geos)} geometrias, índices {sorted(df['n_top'].unique())} → {a.saida}"); return 0
     if a.cmd == "comparar-ponte":
         import pandas as pd
         from .piloto import comparar_ponte

@@ -229,3 +229,63 @@ def secao_5_6(ctx):
         ax.bar(x - 0.2, d.get("sem", np.nan), 0.4, label="só FDTD"); ax.bar(x + 0.2, d.get("com", np.nan), 0.4, label="FDTD + geometrias sintéticas")
         ax.set_xticks(x, d.index, rotation=20); ax.set(title=prot, ylabel="MAE (pp de etanol)" if met == "MAE_pp" else "MAE de n_top")
     axs[0, 0].legend(fontsize=8); plt.tight_layout(); ctx.reg.salvar_figura("5_6_aumento_geometrias")
+
+
+# ------------------------------------------------------------------ 5.7 mapa de erro por geometria (deixa uma de fora)
+def secao_5_7(ctx):
+    """5.7 — Mapa de erro por geometria: cada geometria sai do treino uma vez (todas as concentrações dela no teste).
+
+    Para cada geometria: SVR treinado com as demais, com e sem o aumento por geometrias sintéticas intermediárias
+    (modelo direto treinado só com as demais). Erro em RIU e em pontos percentuais de etanol, mais o número de vizinhos
+    de treino a até 10 nm (em raio e altura), para relacionar o erro com a cobertura do espaço de geometrias.
+    """
+    reps = [r for r in ctx.p.get("REPS_MAPA", ["esp_ext_abs", "esp_ext_dT", "esp_5"]) if r in ctx.REPS]
+    geos = ctx.sims[ctx.MOD][["geometry_id", "radius_nm", "height_nm"]].drop_duplicates().reset_index(drop=True)
+    with Cronometro(ctx.reg, "5.7 mapa por geometria"):
+        for k, g in geos.iterrows():
+            te = np.where(ctx.MOD & (ctx.sims["geometry_id"] == g.geometry_id).to_numpy())[0]
+            tr = np.where(ctx.MOD & (ctx.sims["geometry_id"] != g.geometry_id).to_numpy())[0]
+            geos_tr = ctx.sims.iloc[tr][["radius_nm", "height_nm"]].drop_duplicates().to_numpy(float)
+            viz = int(np.sum((np.abs(geos_tr[:, 0] - g.radius_nm) <= 10) & (np.abs(geos_tr[:, 1] - g.height_nm) <= 10)))
+            sint = geometrias_intermediarias(geos_tr)
+            direto = treinar_direto(ctx, ctx.modelo_direto_adotado, tr, k)
+            Cs, ns = _curvas_sinteticas(ctx, direto, sint, np.unique(ctx.n_true[tr])) if len(sint) else (None, np.array([]))
+            Rs = construir_representacoes(Cs, ctx.LAM) if Cs is not None else None
+            for rep in reps:
+                Xr = ctx.REPS[rep].to_numpy()
+                for com in (False, True):
+                    if com and Rs is None:
+                        continue
+                    X = np.vstack([Xr[tr], Rs[rep].to_numpy()]) if com else Xr[tr]
+                    y = np.r_[ctx.n_true[tr], ns] if com else ctx.n_true[tr]
+                    p = modelo_inverso("SVR", ctx.p, X.shape[1], ctx.n_jobs).fit(X, y).predict(Xr[te])
+                    ctx.reg.registrar("C", "5.7", f"deixa_uma_geometria_{'com' if com else 'sem'}_aumento", rep, "SVR", k,
+                                      metricas(ctx.n_true[te], p), radius_nm=g.radius_nm, height_nm=g.height_nm,
+                                      vizinhos_treino=viz, n_geometrias_sinteticas=len(sint) if com else 0,
+                                      **_metricas_concentracao(ctx.n_true[te], p))
+            print(f"  [{k + 1}/{len(geos)}] r={g.radius_nm:g} h={g.height_nm:g}: {viz} vizinhos de treino", flush=True)
+    df = ctx.reg.salvar_secao("5.7")
+    df["aumento"] = np.where(df["protocolo"].str.endswith("com_aumento"), "com", "sem")
+    met = "MAE_pp" if "MAE_pp" in df else "MAE"
+    resumo = df.groupby(["representacao", "aumento"])[met].agg(["mean", "median", lambda x: np.quantile(x, 0.9)]).rename(
+        columns={"<lambda_0>": "p90"})
+    ctx.reg.salvar_tabela(resumo.reset_index(), "5_7_resumo")
+    ctx.reg.salvar_tabela(df.pivot_table(index=["radius_nm", "height_nm", "vizinhos_treino"], columns=["representacao", "aumento"],
+                                         values=met).reset_index(), "5_7_mapa_por_geometria")
+    print(resumo.round(3).to_string())
+    melhor = resumo.xs("com", level="aumento")["median"].idxmin() if "com" in resumo.index.get_level_values(1) else reps[0]
+    fig, axs = plt.subplots(1, 2, figsize=(13, 5))
+    for ax, aum in zip(axs, ["sem", "com"]):
+        d = df[(df["representacao"] == melhor) & (df["aumento"] == aum)]
+        rs, hs = sorted(df["radius_nm"].unique()), sorted(df["height_nm"].unique())
+        M = np.full((len(hs), len(rs)), np.nan)
+        for _, r in d.iterrows():
+            M[hs.index(r.height_nm), rs.index(r.radius_nm)] = r[met]
+        im = ax.imshow(M, origin="lower", cmap="RdYlGn_r", vmin=0, vmax=np.nanquantile(df[met], 0.95), aspect="auto")
+        for i in range(len(hs)):
+            for j in range(len(rs)):
+                if not np.isnan(M[i, j]): ax.text(j, i, f"{M[i, j]:.1f}", ha="center", va="center", fontsize=8)
+        ax.set_xticks(range(len(rs)), [f"{r:g}" for r in rs]); ax.set_yticks(range(len(hs)), [f"{h:g}" for h in hs])
+        ax.set(xlabel="raio (nm)", ylabel="altura (nm)", title=f"{melhor} | {'com' if aum == 'com' else 'sem'} geometrias sintéticas")
+    fig.colorbar(im, ax=axs, label="MAE (pp de etanol)" if met == "MAE_pp" else "MAE de n_top")
+    ctx.reg.salvar_figura("5_7_mapa_por_geometria")
