@@ -1,0 +1,137 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\IfFileExists{brazil.ldf}{\usepackage[brazil]{babel}}{\usepackage{babel}\babelprovide[import,main]{brazilian}}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=1.8cm,right=1.8cm,columnsep=0.65cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,caption,fancyhdr,titlesec,enumitem}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+\definecolor{revista}{HTML}{1B5E3B}
+\titleformat{\section}{\normalsize\bfseries\color{revista}}{\thesection.}{0.5em}{\MakeUppercase}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.7em}{0.3em}
+\captionsetup{font=footnotesize,labelfont=bf,labelsep=period,justification=justified}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.2em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.85}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray}M.\ E.\ N.\ de Oliveira et al.\ --- Nanossensor plasmônico e aprendizado de máquina para etanol em gasolina}
+\fancyhead[R]{\footnotesize\color{gray}Manuscrito, dez.\ 2026}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\ntop}{n_{\mathrm{top}}}
+\newcommand{\R}{R^2}
+
+\begin{document}
+\twocolumn[{
+\begin{@twocolumnfalse}
+{\footnotesize\color{revista}\textbf{ARTIGO}\hfill Manuscrito em preparação}\\[-0.4em]
+{\color{revista}\rule{\textwidth}{1.2pt}}\\[0.6em]
+{\LARGE\bfseries Estimativa da concentração de etanol em gasolina com nanossensores plasmônicos de ouro e aprendizado de máquina treinado com simulações FDTD\par}
+\vspace{0.8em}
+{\large Manoel Eric Nascimento de Oliveira$^{a}$, Carlos Alexandre Rolim Fernandes$^{a}$, Glendo de Freitas Guimarães$^{a}$\par}
+\vspace{0.3em}
+{\footnotesize $^{a}$Programa de Pós-Graduação em Engenharia Elétrica e de Computação (PPGEEC), Universidade Federal do Ceará, Campus de Sobral, Brasil\par}
+\vspace{0.9em}
+\noindent\colorbox{revista!8}{\parbox{\dimexpr\textwidth-2\fboxsep}{\small
+\textbf{Resumo.} Propomos um sensor refratométrico baseado em nanocilindros de ouro sobre sílica e um estimador de aprendizado de máquina treinado com simulações FDTD para determinar a concentração de etanol em misturas com gasolina. Um piloto na faixa de índices dos combustíveis (1,36--1,46) mostrou que partículas com ressonância no visível mantêm resposta linear e bandas estreitas, enquanto partículas maiores deslocam a ressonância para o infravermelho próximo e passam a ter competição de bandas. Com uma configuração numérica verificada (variação do pico menor que 1,2\,nm em relação a uma malha duas vezes mais fina), uma campanha de 162 simulações em 27 geometrias mostrou que o estimador, com o sensor calibrado para a sua geometria, determina a concentração de etanol com erro absoluto médio de 1,4 ponto percentual (pp) para concentrações não vistas no treino, no nível de sensores experimentais em fibra óptica. Um grau de temperatura não compensado acrescenta menos de 0,1 pp. Para geometrias não simuladas, o erro mediano é de 0,9 pp, com degradação nas bordas do espaço de geometrias e em partículas baixas. Curvas sintéticas geradas pelo próprio modelo direto, para geometrias intermediárias, reduzem o erro médio em até 29\% sem novas simulações. O método é validado previamente numa base de 891 simulações, em que estima o índice do meio com erro de 0,0012 sem conhecer a geometria.\\[0.4em]
+\textbf{Palavras-chave:} ressonância plasmônica localizada; sensor de combustível; etanol; FDTD; aprendizado de máquina; problema inverso.}}
+\vspace{1.1em}
+\end{@twocolumnfalse}
+}]
+
+\section{Introdução}
+A adulteração da gasolina com excesso de etanol é uma prática recorrente onde o etanol é mais barato~\cite{aristilde2019,rodriguez2014}. Como o índice de refração da mistura cai de forma aproximadamente linear com a fração de etanol~\cite{nita2017}, sensores refratométricos permitem estimar a composição: sensores em fibra óptica atingem resolução da ordem de 1,5 pp~\cite{aristilde2019} e sensibilidade de 0,27\,nm por ponto percentual~\cite{rodriguez2014}, e sensores plasmônicos simulados foram propostos para classificar combustíveis~\cite{rahad2023}.
+
+Nanopartículas de ouro sustentam ressonâncias plasmônicas localizadas que se deslocam com o índice do meio~\cite{anker2008,mayer2011}, mas sua resposta, para geometrias não esféricas sobre substrato, exige simulações eletromagnéticas. Modelos de aprendizado de máquina treinados com simulações reduzem esse custo~\cite{wiecha2020,maia2026}. Este trabalho combina as duas ideias: um estimador que recebe o espectro de um nanocilindro de ouro e devolve o índice do meio, sem conhecer a geometria, convertido em concentração de etanol. As contribuições são: (i) a delimitação, por simulação, das geometrias adequadas à faixa dos combustíveis; (ii) a quantificação do erro de concentração para concentrações e geometrias não vistas; e (iii) o uso de curvas sintéticas de geometrias intermediárias para generalizar com poucas simulações.
+
+\section{Métodos}
+\subsection{Simulações}
+Nanocilindros de ouro (Lorentz--Drude~\cite{rakic1998}) sobre SiO$_2$, em meio superior homogêneo e não dispersivo de índice $\ntop$, iluminados por uma fonte TFSF sob incidência normal, foram simulados no Tidy3D~\cite{tidy3d} entre 400 e 1200\,nm (200 frequências). Os sinais são diferenças de fluxo entre a simulação com a partícula e uma de referência: seções de choque de extinção, espalhamento e absorção, e os fluxos espalhados para cima ($\Delta R$) e para baixo ($\Delta T$). As caixas da fonte e dos monitores são dimensionadas pela partícula, com 200\,nm de folga até a camada absorvente, e a malha é refinada para 2\,nm na região da partícula. Num teste de convergência (60×170\,nm, $\ntop=1{,}45$), a posição do pico variou 0,8\,nm (extinção) e 1,2\,nm (absorção) em relação a uma malha de 1\,nm, e dobrar a folga variou menos de 0,1\,nm.
+
+\subsection{Calibração índice--concentração}
+A fração volumétrica de etanol $c$ é obtida invertendo a correlação de Nita et al.~\cite{nita2017}, $\ln n = a + b(1-c) + a'/T + b'(1-c)/T$, com parâmetros ajustados aos dados (gasolina reformada, 589,3\,nm, 20--40\,°C), que dá $\partial n/\partial c \approx -9\times10^{-4}$ por ponto percentual e $\approx$0,56 pp por grau não compensado. Só os índices dentro da faixa calibrada (etanol 1,3624 a gasolina 1,452) são convertidos.
+
+\subsection{Estimador e protocolos}
+O estimador é um SVR (núcleo RBF) que recebe o espectro concatenado de um ou mais sinais. Avaliamos três situações: \emph{sensor calibrado} (a geometria aparece no treino em outras concentrações; a concentração de teste nunca é vista); \emph{geometria nova} (geometrias inteiras fora do treino; 10 sorteios com 20\% em teste); e \emph{uma geometria fora de cada vez}, para mapear o erro no espaço de geometrias. Um modelo direto (MLP) que prevê os sinais a partir de raio, altura, índice e comprimento de onda gera curvas sintéticas de geometrias intermediárias (meio-passo da grade, apenas entre geometrias de treino e nunca coincidindo com as de teste) para aumentar o treino do estimador.
+
+\subsection{Validação prévia do método}
+Numa base anterior de 891 simulações (81 geometrias, $\ntop=1{,}00$--$1{,}10$), a MLP reproduziu os sinais com $\R$ de 0,9992--0,9996 em geometrias não vistas, e o SVR estimou $\ntop$ sem a geometria com erro de 0,0012 (0,0015 com geometria e índice ausentes do treino); absorção e transmissão bastaram como entrada, e controles negativos falharam como esperado. Um processo gaussiano foi dez vezes mais preciso com curvas limpas, mas perdeu a vantagem com 0,5\% de ruído, razão pela qual adotamos o SVR.
+
+\section{Resultados}
+\subsection{Escolha das geometrias}
+No piloto (Fig.~\ref{fig:piloto}), as partículas altas e finas (50×170 e 60×170\,nm) mantiveram resposta linear ($\R=0{,}999$) entre 1,36 e 1,46, com sensibilidade de 230--238\,nm/RIU e bandas mais estreitas que no ar. Nas partículas grandes, a ressonância alcançou o infravermelho próximo (1129--1200\,nm) ou cedeu lugar a outra banda. Restringimos a campanha a geometrias com ressonância prevista abaixo de 750\,nm: além de inequívocas, elas podem ser medidas com espectrômetros de silício. A campanha final tem 27 geometrias (raio 50--80\,nm, altura 100--170\,nm), seis índices de 1,36 a 1,46 e sensibilidade mediana de 203\,nm/RIU; o modelo direto reproduziu os sinais com $\R$ de 0,998--0,999.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{piloto_picos.png}
+\caption{Piloto: posição dos picos de extinção, $\Delta T$ e absorção contra o índice do meio para quatro geometrias. As partículas grandes (140\,nm de raio) deixam a janela ou trocam de banda; as finas respondem linearmente.}
+\label{fig:piloto}
+\end{figure*}
+
+\subsection{Sensor calibrado}
+Para concentrações nunca vistas, o erro foi de \textbf{1,4 pp} com os cinco sinais (RMSE 1,7; percentil 95 3,3) e de 1,5--1,7 pp com pares de sinais mensuráveis (Tabela~\ref{tab:conc}, Fig.~\ref{fig:conc}). A temperatura pesa pouco até 2\,°C: o erro sobe para 1,43 pp com 1\,°C e 1,71 pp com 2\,°C não compensados, e para 3,1 pp com 5\,°C.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Erro de concentração de etanol (pp), sensor calibrado, 10 sorteios; colunas com temperatura não compensada.}
+\label{tab:conc}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Entrada} & \textbf{MAE} & \textbf{RMSE} & \textbf{+1\,°C} & \textbf{+5\,°C}\\
+\midrule
+5 sinais & \textbf{1,39} & 1,74 & 1,43 & 3,12\\
+ext.+abs.\ normalizado & 1,53 & 2,04 & 1,62 & 3,26\\
+extinção + $\Delta T$ & 1,55 & 1,98 & 1,74 & 3,38\\
+extinção + absorção & 1,74 & 2,28 & 1,89 & 3,51\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.85\textwidth]{comb_concentracao.png}
+\caption{Concentração de etanol estimada contra a verdadeira: sensor calibrado (índice novo), geometria nova e ambos (melhor entrada por protocolo).}
+\label{fig:conc}
+\end{figure*}
+
+\subsection{Geometrias não simuladas}
+Com dez sorteios, o erro em geometria nova foi de 3,2 pp (5 sinais). O mapa com uma geometria fora de cada vez (Fig.~\ref{fig:mapa}) mostra que esse valor é dominado por poucas geometrias: com o aumento sintético, a mediana foi de \textbf{0,94 pp} (5 sinais) e 1,07 pp (extinção + $\Delta T$). A maioria das geometrias com altura $\ge$130\,nm ficou entre 0,5 e 1,1 pp; as bordas do espaço chegaram a 4,7 pp, e a região de partículas baixas teve mediana de 2,4 pp. Nessa região, duas bandas de extinção competem (troca do pico dominante em 50×110 e 60×120\,nm), e a geometria 50×100\,nm, de menor sensibilidade (51\,nm/RIU no ar), teve o pior resultado (16 pp).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{comb_mapa.png}
+\caption{Erro de concentração (pp) com cada geometria fora do treino, sem e com geometrias sintéticas (5 sinais).}
+\label{fig:mapa}
+\end{figure}
+
+\subsection{Curvas sintéticas}
+O aumento com geometrias intermediárias reduziu o erro médio do mapa de 3,24 para 2,30 pp com extinção + $\Delta T$ ($-$29\%), de 3,29 para 2,74 pp com extinção + absorção e de 2,35 para 2,16 pp com os cinco sinais; nos sorteios, de 4,62 para 3,23 pp com extinção + absorção (Fig.~\ref{fig:aumento}).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{comb_aumento.png}
+\caption{Erro de concentração com e sem geometrias sintéticas: geometria nova e geometria e índice novos (10 sorteios).}
+\label{fig:aumento}
+\end{figure}
+
+\section{Discussão}
+O sensor calibrado atinge erro comparável à resolução do sensor em fibra com rede de Bragg inclinada (1,5 pp)~\cite{aristilde2019}, com um elemento sensor nanométrico e uma leitura espectral no visível. A temperatura precisa ser controlada ou compensada em 1--2\,°C. Para uma geometria fabricada com imprecisão, o mapa indica que o estimador tolera desvios dentro da região bem coberta, mas que partículas baixas devem ser evitadas no projeto.
+
+As principais limitações são: meio não dispersivo, com índices a 589,3\,nm; calibração de uma gasolina específica (a gasolina brasileira tem índice base diferente~\cite{aristilde2019}, o que exige uma medida de referência); perturbações de medição ainda não incluídas na campanha; e ausência de validação experimental.
+
+\section{Conclusões}
+Nanocilindros de ouro com ressonância no visível, combinados com um estimador treinado com simulações FDTD verificadas, determinam a concentração de etanol em gasolina com 1,4 pp de erro quando calibrados para a sua geometria e com erro mediano de 0,9 pp para geometrias não simuladas dentro da região coberta. Curvas sintéticas do modelo direto melhoram a generalização sem custo adicional de simulação.
+
+\begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{1pt}
+\bibitem{anker2008} J.~N. Anker et al., Biosensing with plasmonic nanosensors, \emph{Nat.\ Mater.} 7 (2008) 442--453.
+\bibitem{aristilde2019} S. Aristilde, C.~M.~B. Cordeiro, J.~H. Osório, Gasoline quality sensor based on tilted fiber Bragg gratings, \emph{Photonics} 6 (2019) 51.
+\bibitem{maia2026} L.~S.~P. Maia et al., Resonance spectrum prediction and inverse design of plasmonic gold nanostructures based on regression, \emph{J.\ Mater.\ Res.} 41 (2026) 770--786.
+\bibitem{mayer2011} K.~M. Mayer, J.~H. Hafner, Localized surface plasmon resonance sensors, \emph{Chem.\ Rev.} 111 (2011) 3828--3857.
+\bibitem{nita2017} I. Nita, E. Geacai, O. Iulian, S. Osman, Study of the refractive index of gasoline+alcohol pseudo-binary mixtures, \emph{Ovidius Univ.\ Ann.\ Chem.} 28 (2017) 18--24.
+\bibitem{rahad2023} R. Rahad et al., Fuel classification and adulteration detection using a highly sensitive plasmonic sensor, \emph{Sens.\ Bio-Sens.\ Res.} 40 (2023) 100560.
+\bibitem{rakic1998} A.~D. Rakić et al., Optical properties of metallic films for vertical-cavity optoelectronic devices, \emph{Appl.\ Opt.} 37 (1998) 5271--5283.
+\bibitem{rodriguez2014} A.~J. Rodríguez Rodríguez et al., Gasohol quality control for real time applications by means of a multimode interference fiber sensor, \emph{Sensors} 14 (2014) 17817--17828.
+\bibitem{tidy3d} Flexcompute, Tidy3D, versão 2.11.1, 2026.
+\bibitem{wiecha2020} P.~R. Wiecha, O.~L. Muskens, Deep learning meets nanophotonics, \emph{Nano Lett.} 20 (2020) 329--338.
+\end{thebibliography}
+\end{document}
