@@ -94,3 +94,16 @@ def test_analisar_verificacao(tmp_path):
         partes.append(d)
     tab = analisar_verificacao(pd.concat(partes), tmp_path / "v")
     assert set(tab["variacao"]) == {"malha fina", "domínio maior"} and tab["R2"].min() > 0.99
+
+
+def test_analisar_convergencia_v2(tmp_path):
+    from nanossensor.piloto import analisar_convergencia_v2
+    b = pd.read_csv(gerar_base(tmp_path / "b.csv", raios=[60], alturas=[170], niveis=[1.45]))
+    b = b[(b.radius_nm == 60) & (b.height_nm == 170)]
+    partes = []
+    for dl, mp, f in [(1, 200, 1.0), (2, 200, 1.002), (3, 200, 1.01), (2, 400, 1.0)]:
+        d = b.copy(); d["versao_config"] = "v2"; d["dl_particula_nm"] = dl; d["margem_pml_nm"] = mp; d["sim_id"] += f"_{dl}_{mp}"
+        d["sigma_ext_um2"] *= f; partes.append(d)
+    tab = analisar_convergencia_v2(pd.concat(partes))
+    assert set(tab["comparada"]) == {"dl=2 nm, margem=200 nm", "dl=3 nm, margem=200 nm", "dl=2 nm, margem=400 nm"}
+    assert (tab["referencia"] == "dl=1 nm, margem=200 nm").all()

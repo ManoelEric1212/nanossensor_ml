@@ -50,3 +50,13 @@ reflexão em z = 330 nm e transmissão em z = −200 nm; malha 5 nm em x/y, auto
 run_time = 20/Δf; shutoff 1e-7. Diferenças em relação à base: número de frequências da tarefa (200 no piloto) e
 ausência dos monitores de campo e de permissividade (não alteram os fluxos; só reduzem custo e tamanho dos arquivos).
 Os parâmetros estão em `ESPEC_BASE`, em `src/nanossensor/simulacao.py`.
+
+## 5. Versões da configuração
+* **v1** (`montar_simulacao`, padrão): idêntica à base do ar e ao piloto. A verificação mostrou que não está convergida
+  (ver `docs/verificacao/RESULTADO_V1.md`).
+* **v2** (`montar_simulacao_v2`): caixas pela partícula com margem até a PML (`ESPEC_V2`), refino local da malha
+  (`dl_particula_nm`, padrão 2 nm) e ΔR/ΔT pelas faces da caixa de espalhamento. Na v2 cada background é da mesma
+  geometria e configuração da simulação completa (a grade depende da partícula).
+* A versão é escolhida por tarefa (coluna `versao_config`; colunas `dl_particula_nm` e `margem_pml_nm` para a v2).
+* Teste de convergência da v2: `nanossensor planejar-convergencia`, simular com `--campanha convergencia_v2`,
+  depois `nanossensor analisar-convergencia`.

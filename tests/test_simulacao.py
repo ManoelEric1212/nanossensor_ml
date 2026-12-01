@@ -126,3 +126,26 @@ def test_enviar_retoma_apos_interrupcao(tmp_path, monkeypatch):
     assert (m["status"] == "iniciada").all()
     assert sorted(_JobFalso.registro["enviados"]) == ["c_P1", "c_P2", "c_P3", "c_P9"]   # nada reenviado
     assert len(_JobFalso.registro["iniciados"]) == 4
+
+
+def test_v2_caixas_longe_da_pml_e_grade_do_background():
+    s = sm.montar_simulacao_v2(110, 160, 1.45, 30, dl_particula_nm=3)
+    s.validate_pre_upload()
+    zmin, zmax = s.bounds[0][2], s.bounds[1][2]; xmax = s.bounds[1][0]
+    scat = next(m for m in s.monitors if m.name == "scat_box")
+    topo = scat.center[2] + scat.size[2] / 2; base = scat.center[2] - scat.size[2] / 2
+    assert zmax - topo >= 0.199 and base - zmin >= 0.199 and xmax - scat.size[0] / 2 >= 0.199   # margem de 200 nm
+    refl = next(m for m in s.monitors if m.name == "refl_flux")
+    assert np.isclose(refl.size[0], scat.size[0])                                              # ΔR com área fixa
+    b = sm.montar_simulacao_v2(None, None, 1.45, 30, completa=False, dl_particula_nm=3, geometria_de=(110, 160))
+    assert np.allclose(b.grid.boundaries.x, s.grid.boundaries.x) and np.allclose(b.grid.boundaries.z, s.grid.boundaries.z)
+
+
+def test_preparar_v2_pareia_por_geometria(tmp_path):
+    from nanossensor.piloto import planejar_convergencia_v2
+    t = planejar_convergencia_v2(tmp_path / "d", n_freqs=20)
+    m = sm.preparar(tmp_path / "d" / "convergencia_v2_tarefas.csv", "cv", raiz=tmp_path)
+    comp = m[m.tipo == "completa"].set_index("tarefa"); bg = m[m.tipo == "background"].set_index("tarefa")
+    for tar, r in comp.iterrows():
+        b = bg.loc[r.tarefa_background]
+        assert (b.radius_nm, b.height_nm, b.dl_particula_nm, b.margem_pml_nm, b.n_top) == (r.radius_nm, r.height_nm, r.dl_particula_nm, r.margem_pml_nm, r.n_top)

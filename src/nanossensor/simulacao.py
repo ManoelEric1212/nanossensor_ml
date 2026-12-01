@@ -38,10 +38,11 @@ ESPEC_BASE = {
     "execucao": {"fator_run_time": 20, "shutoff": 1e-7},
 }
 MONITORES_FLUXO = {"scat": "scat_box", "abs": "abs_box", "refl": "refl_flux", "tran": "tran_flux"}
+COLUNAS_CONFIG = ["versao_config", "dl_particula_nm", "margem_pml_nm"]
 COLUNAS_MANIFESTO = ["tarefa", "tipo", "estudo", "family", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm",
-                     "fator_dominio", "fator_run_time", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
+                     "fator_dominio", "fator_run_time", "versao_config", "dl_particula_nm", "margem_pml_nm", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
                      "arquivo_resultado", "atualizado_em"]
-COLUNAS_TEXTO = ["tarefa", "tipo", "estudo", "family", "tarefa_background", "arquivo_simulacao", "task_id", "status",
+COLUNAS_TEXTO = ["tarefa", "tipo", "estudo", "family", "versao_config", "tarefa_background", "arquivo_simulacao", "task_id", "status",
                  "arquivo_resultado", "atualizado_em"]
 STATUS_FINAIS_OK = {"success"}
 STATUS_ERRO = {"error", "diverged", "deleted", "aborted"}
@@ -108,6 +109,74 @@ def montar_simulacao(radius_nm, height_nm, n_top, n_freqs=200, completa=True, ma
                          run_time=(fator_run_time or e["execucao"]["fator_run_time"]) / fwidth, shutoff=e["execucao"]["shutoff"])
 
 
+# ------------------------------------------------------------------ configuração v2 (corrigida)
+ESPEC_V2 = {
+    "margem_tfsf_lateral_nm": 100,   # da superfície lateral da partícula até a TFSF
+    "margem_tfsf_topo_nm": 150,      # do topo da partícula até o topo da TFSF
+    "tfsf_base_nm": -100,            # base da TFSF dentro do substrato
+    "folga_scat_nm": 50,             # da TFSF até a caixa de espalhamento (região de campo espalhado)
+    "margem_abs_nm": 30,             # da partícula até a caixa de absorção (dentro da TFSF)
+    "margem_pml_nm": 200,            # da caixa de espalhamento até a borda do domínio (PML fora dela)
+    "dl_particula_nm": 2.0,          # malha na região da partícula (mesh override)
+    "folga_refino_nm": 20,           # quanto a região refinada excede a partícula
+    "min_passos_por_lambda": 25,
+}
+
+
+def geometria_v2(radius_nm, height_nm, margem_pml_nm=None) -> dict:
+    """Caixas e domínio (nm) da configuração v2, dimensionados pela partícula."""
+    e = ESPEC_V2; r, h = float(radius_nm), float(height_nm)
+    mp = float(margem_pml_nm if margem_pml_nm is not None else e["margem_pml_nm"])
+    tf_lat = r + e["margem_tfsf_lateral_nm"]; tf_z0, tf_z1 = e["tfsf_base_nm"], h + e["margem_tfsf_topo_nm"]
+    sc_lat = tf_lat + e["folga_scat_nm"]; sc_z0, sc_z1 = tf_z0 - e["folga_scat_nm"], tf_z1 + e["folga_scat_nm"]
+    ab_lat = r + e["margem_abs_nm"]; ab_z0, ab_z1 = -e["margem_abs_nm"], h + e["margem_abs_nm"]
+    return {"tfsf": (tf_lat, tf_z0, tf_z1), "scat": (sc_lat, sc_z0, sc_z1), "abs": (ab_lat, ab_z0, ab_z1),
+            "dominio": (sc_lat + mp, sc_z0 - mp, sc_z1 + mp)}
+
+
+def montar_simulacao_v2(radius_nm, height_nm, n_top, n_freqs=200, completa=True, dl_particula_nm=None, margem_pml_nm=None,
+                        fator_run_time=None, geometria_de: tuple | None = None):
+    """Configuração v2: caixas pela partícula e longe da PML, refino local da malha e ΔR/ΔT pelas faces da caixa de
+    espalhamento (área fixa, independente do domínio). O background usa as caixas e a malha da partícula do par
+    (``geometria_de`` = (raio, altura)), para que a subtração seja feita sobre a mesma grade."""
+    td = _td()
+    from tidy3d import material_library as ml
+    e1, e2 = ESPEC_BASE, ESPEC_V2
+    rg, hg = geometria_de if geometria_de is not None else (radius_nm, height_nm)
+    g = geometria_v2(rg, hg, margem_pml_nm)
+    dom_lat, dom_z0, dom_z1 = g["dominio"]
+    freqs = np.linspace(td.C_0 / (e1["espectro"]["lambda_max_nm"] * NM), td.C_0 / (e1["espectro"]["lambda_min_nm"] * NM), int(n_freqs))
+    f0, fwidth = 0.5 * (freqs[0] + freqs[-1]), freqs[-1] - freqs[0]
+    # substrato de z = 0 até bem além da PML inferior (o Tidy3D não aceita inf em um só lado da caixa)
+    estruturas = [td.Structure(geometry=td.Box.from_bounds(rmin=(-td.inf, -td.inf, -20.0), rmax=(td.inf, td.inf, 0)),
+                               medium=ml[e1["substrato"]["material"]][e1["substrato"]["variante"]])]
+    if completa:
+        r, h = float(radius_nm) * NM, float(height_nm) * NM
+        estruturas.append(td.Structure(geometry=td.Cylinder(center=(0, 0, h / 2), radius=r, length=h, axis=2),
+                                       medium=ml[e1["particula"]["material"]][e1["particula"]["variante"]]))
+    caixa = lambda lat, z0, z1: dict(center=(0, 0, 0.5 * (z0 + z1) * NM), size=(2 * lat * NM, 2 * lat * NM, (z1 - z0) * NM))
+    f = e1["fonte"]
+    fonte = td.TFSF(**caixa(*g["tfsf"]), source_time=td.GaussianPulse(freq0=f0, fwidth=fwidth), injection_axis=2,
+                    direction=f["direcao"], pol_angle=f["pol_angle"], name="tfsf")
+    sc_lat, sc_z0, sc_z1 = g["scat"]
+    face = lambda z: dict(center=(0, 0, z * NM), size=(2 * sc_lat * NM, 2 * sc_lat * NM, 0))
+    monitores = [td.FluxMonitor(**caixa(*g["scat"]), freqs=freqs, name="scat_box"),
+                 td.FluxMonitor(**caixa(*g["abs"]), freqs=freqs, name="abs_box"),
+                 td.FluxMonitor(**face(sc_z1), freqs=freqs, name="refl_flux"),
+                 td.FluxMonitor(**face(sc_z0), freqs=freqs, name="tran_flux")]
+    dl = float(dl_particula_nm if dl_particula_nm is not None else e2["dl_particula_nm"]) * NM
+    fr = e2["folga_refino_nm"]
+    refino = td.MeshOverrideStructure(geometry=td.Box.from_bounds(rmin=(-(rg + fr) * NM, -(rg + fr) * NM, -fr * NM),
+                                                                  rmax=((rg + fr) * NM, (rg + fr) * NM, (hg + fr) * NM)),
+                                      dl=(dl, dl, dl))
+    malha = td.GridSpec.auto(min_steps_per_wvl=e2["min_passos_por_lambda"], override_structures=[refino])
+    return td.Simulation(center=(0, 0, 0.5 * (dom_z0 + dom_z1) * NM),
+                         size=(2 * dom_lat * NM, 2 * dom_lat * NM, (dom_z1 - dom_z0) * NM),
+                         medium=td.Medium(permittivity=float(n_top) ** 2), structures=estruturas, sources=[fonte],
+                         monitors=monitores, boundary_spec=td.BoundarySpec.all_sides(td.PML()), grid_spec=malha,
+                         run_time=(fator_run_time or e1["execucao"]["fator_run_time"]) / fwidth, shutoff=e1["execucao"]["shutoff"])
+
+
 # ------------------------------------------------------------------ manifesto
 class Campanha:
     """Pasta ``simulacoes/<nome>/`` com o manifesto (versionado) e as simulações/resultados (fora do git)."""
@@ -124,11 +193,17 @@ class Campanha:
         if not self.arq_manifesto.exists():
             raise FileNotFoundError(f"Campanha '{self.nome}' não preparada. Rode: nanossensor simular preparar ...")
         m = pd.read_csv(self.arq_manifesto, dtype={c: str for c in COLUNAS_TEXTO}, keep_default_na=False)
-        for c in ["radius_nm", "height_nm", "n_top", "malha_xy_nm", "fator_dominio", "custo_estimado", "fator_run_time"]:
+        for c in ["radius_nm", "height_nm", "n_top", "malha_xy_nm", "fator_dominio", "custo_estimado", "fator_run_time",
+                  "dl_particula_nm", "margem_pml_nm"]:
             if c in m:
                 m[c] = pd.to_numeric(m[c].replace("", np.nan), errors="coerce")
         if "fator_run_time" not in m:
             m["fator_run_time"] = ESPEC_BASE["execucao"]["fator_run_time"]
+        if "versao_config" not in m:
+            m["versao_config"] = "v1"
+        for c in ["dl_particula_nm", "margem_pml_nm"]:
+            if c not in m:
+                m[c] = np.nan
         return m
 
     def gravar(self, m: pd.DataFrame):
@@ -136,8 +211,14 @@ class Campanha:
 
 
 def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
-    """Para cada simulação completa, a tarefa de background com o mesmo índice, malha, domínio e nº de frequências."""
-    chave = lambda r: (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio), float(r.fator_run_time))
+    """Para cada simulação completa, o background com a mesma condição numérica. Na v2 o domínio e a malha dependem da
+    partícula, então o background também é da mesma geometria (raio, altura)."""
+    def chave(r):
+        base = (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio), float(r.fator_run_time),
+                str(r.versao_config))
+        if str(r.versao_config) == "v2":
+            base += (float(r.dl_particula_nm), float(r.margem_pml_nm), float(r.radius_nm), float(r.height_nm))
+        return base
     bgs = {chave(r): r.tarefa for r in t[t["tipo"] == "background"].itertuples()}
     return t.apply(lambda r: bgs.get(chave(r), "") if r.tipo == "completa" else "", axis=1)
 
@@ -153,7 +234,8 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
         if t.empty:
             raise ValueError(f"Nenhuma tarefa na parte {parte}.")
     for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200),
-                        ("fator_run_time", ESPEC_BASE["execucao"]["fator_run_time"])]:
+                        ("fator_run_time", ESPEC_BASE["execucao"]["fator_run_time"]), ("versao_config", "v1"),
+                        ("dl_particula_nm", ESPEC_V2["dl_particula_nm"]), ("margem_pml_nm", ESPEC_V2["margem_pml_nm"])]:
         if col not in t:
             t[col] = padrao
         t[col] = t[col].fillna(padrao)
@@ -164,8 +246,13 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
         raise ValueError(f"Simulações completas sem background correspondente: {list(sem_bg['tarefa'])}")
     linhas = []
     for r in t.itertuples():
-        sim = montar_simulacao(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
-                               malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio, fator_run_time=r.fator_run_time)
+        if str(r.versao_config) == "v2":
+            sim = montar_simulacao_v2(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
+                                      dl_particula_nm=r.dl_particula_nm, margem_pml_nm=r.margem_pml_nm,
+                                      fator_run_time=r.fator_run_time, geometria_de=(r.radius_nm, r.height_nm))
+        else:
+            sim = montar_simulacao(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
+                                   malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio, fator_run_time=r.fator_run_time)
         if validar:
             sim.validate_pre_upload()
         arq = c.pasta / "sims" / f"{r.tarefa}.json"
@@ -173,6 +260,7 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
         linhas.append({"tarefa": r.tarefa, "tipo": r.tipo, "estudo": r.estudo, "family": "cylinder",
                        "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top, "n_freqs": int(r.n_freqs),
                        "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio, "fator_run_time": r.fator_run_time,
+                       "versao_config": r.versao_config, "dl_particula_nm": r.dl_particula_nm, "margem_pml_nm": r.margem_pml_nm,
                        "tarefa_background": r.tarefa_background,
                        "arquivo_simulacao": arq.relative_to(c.pasta).as_posix(), "task_id": "", "status": "preparada",
                        "custo_estimado": np.nan, "arquivo_resultado": "", "atualizado_em": _agora()})
@@ -194,7 +282,8 @@ def _conferir_tarefas_enviadas(antigo: pd.DataFrame, novo: pd.DataFrame, nome: s
     """Impede que uma tarefa já enviada à nuvem mude de condição física (misturaria resultados de planos diferentes)."""
     enviadas = antigo[antigo["task_id"].fillna("").astype(str) != ""]
     comuns = enviadas.index.intersection(novo.index)
-    cols = ["tipo", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm", "fator_dominio"]
+    cols = ["tipo", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm", "fator_dominio"] + \
+           [c for c in COLUNAS_CONFIG if c in enviadas and c in novo]
     mudou = []
     for t in comuns:
         a, b = enviadas.loc[t, cols], novo.loc[t, cols]
@@ -336,7 +425,8 @@ def baixar(nome: str, raiz: Path | None = None, saida_base: Path | None = None, 
             raise ValueError(f"{r.tarefa}: grades espectrais diferentes entre completa e background")
         out = pd.DataFrame({"family": "cylinder", "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top,
                             "lambda_nm": full["lambda_nm"], "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio,
-                            "fator_run_time": r.fator_run_time,
+                            "fator_run_time": r.fator_run_time, "versao_config": r.versao_config,
+                            "dl_particula_nm": r.dl_particula_nm, "margem_pml_nm": r.margem_pml_nm,
                             "estudo": r.estudo, "tarefa": r.tarefa})
         for k in MONITORES_FLUXO:
             out[f"raw_{k}_full"] = full[k].to_numpy(); out[f"raw_{k}_bg"] = bg[k].to_numpy()
