@@ -224,30 +224,35 @@ def verificar_acesso(raiz: Path | None = None) -> bool:
 
 def enviar(nome: str, raiz: Path | None = None, max_creditos: float | None = None, confirmar=True,
            pasta_nuvem: str | None = None) -> pd.DataFrame:
-    """Envia as tarefas preparadas, estima o custo total, pede confirmação e inicia."""
+    """Envia as tarefas preparadas (uma a uma, gravando o manifesto a cada uma), soma o custo estimado de todas as
+    tarefas enviadas e ainda não iniciadas, pede confirmação e inicia. Pode ser repetido: continua de onde parou."""
     td = _td(); web = _web(raiz); c = Campanha(nome, raiz); m = c.ler()
     pend = m[m["status"].isin(["preparada", "reenviar"])]
-    if pend.empty:
-        print("Nada a enviar: todas as tarefas já foram enviadas."); return m
-    jobs = {}
-    print(f"Enviando {len(pend)} tarefas para estimar o custo (ainda não inicia)...")
-    for i, r in pend.iterrows():
+    if len(pend):
+        print(f"Enviando {len(pend)} tarefas e estimando o custo de cada uma (ainda não inicia; pode levar alguns minutos)...",
+              flush=True)
+    for k, (i, r) in enumerate(pend.iterrows(), 1):
         sim = td.Simulation.from_file(str(c.pasta / r.arquivo_simulacao))
         job = web.Job(simulation=sim, task_name=f"{nome}_{r.tarefa}", folder_name=pasta_nuvem or f"nanossensor_{nome}", verbose=False)
-        m.at[i, "task_id"] = job.task_id
+        m.at[i, "task_id"] = str(job.task_id)
+        job.to_file(str(c.pasta / "jobs" / f"{r.tarefa}.json"))
         m.at[i, "custo_estimado"] = float(job.estimate_cost(verbose=False) or 0.0)
         m.at[i, "status"] = "enviada"; m.at[i, "atualizado_em"] = _agora()
-        job.to_file(str(c.pasta / "jobs" / f"{r.tarefa}.json")); jobs[i] = job
-    c.gravar(m)
-    total = float(m.loc[list(jobs), "custo_estimado"].sum())
-    print(f"Custo estimado total: {total:.3f} FlexCredits ({len(jobs)} tarefas)")
+        c.gravar(m)  # grava a cada tarefa: uma interrupção não perde os IDs já enviados
+        print(f"  [{k}/{len(pend)}] {r.tarefa}: {m.at[i, 'custo_estimado']:.3f} FlexCredits", flush=True)
+    paradas = m[m["status"] == "enviada"]
+    if paradas.empty:
+        print("Nenhuma tarefa enviada aguardando início."); return m
+    total = float(paradas["custo_estimado"].fillna(0).sum())
+    print(f"Custo estimado total: {total:.3f} FlexCredits ({len(paradas)} tarefas enviadas e não iniciadas)")
     if max_creditos is not None and total > max_creditos:
         print(f"Acima do limite --max-creditos {max_creditos}. Nada foi iniciado (as tarefas ficam enviadas, sem rodar)."); return m
     if confirmar and input("Iniciar as simulações? [s/N] ").strip().lower() not in ("s", "sim", "y"):
         print("Cancelado. Nada foi iniciado. Para iniciar depois: nanossensor simular enviar --campanha", nome); return m
-    for i, job in jobs.items():
-        job.start(); m.at[i, "status"] = "iniciada"; m.at[i, "atualizado_em"] = _agora()
-    c.gravar(m)
+    for k, (i, r) in enumerate(paradas.iterrows(), 1):
+        web.Job.from_file(str(c.pasta / "jobs" / f"{r.tarefa}.json")).start()
+        m.at[i, "status"] = "iniciada"; m.at[i, "atualizado_em"] = _agora(); c.gravar(m)
+        print(f"  [{k}/{len(paradas)}] {r.tarefa} iniciada", flush=True)
     print("Simulações iniciadas na nuvem. Acompanhe com: nanossensor simular status --campanha", nome)
     return m
 
