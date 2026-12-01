@@ -1,0 +1,2 @@
+papel,geometry_id,radius_nm,height_nm,n_niveis,S_ext_nm_RIU,a_ext_nm,R2_ext,FWHM_ext_nm,FOM_ext,troca_modo_ext
+manual_r140_h100,cylinder_r140.0_h100.0_air,140.0,100.0,11,381.4523435985881,598.2561746297889,0.9925258933125042,407.5281021398299,0.9360148210532613,False

@@ -1,0 +1,13 @@
+tarefa,estudo,tipo,family,radius_nm,height_nm,n_top,malha_xy_nm,fator_dominio,n_freqs,observacao
+V001,convergencia,completa,cylinder,140.0,100.0,1.0,5.0,1.0,200,
+V002,convergencia,background,cylinder,,,1.0,5.0,1.0,200,
+V003,convergencia,completa,cylinder,140.0,100.0,1.0,2.5,1.0,200,
+V004,convergencia,background,cylinder,,,1.0,2.5,1.0,200,
+V005,convergencia,completa,cylinder,140.0,100.0,1.0,5.0,1.5,200,
+V006,convergencia,background,cylinder,,,1.0,5.0,1.5,200,
+V007,convergencia,completa,cylinder,140.0,100.0,1.45,5.0,1.0,200,
+V008,convergencia,background,cylinder,,,1.45,5.0,1.0,200,
+V009,convergencia,completa,cylinder,140.0,100.0,1.45,2.5,1.0,200,
+V010,convergencia,background,cylinder,,,1.45,2.5,1.0,200,
+V011,convergencia,completa,cylinder,140.0,100.0,1.45,5.0,1.5,200,
+V012,convergencia,background,cylinder,,,1.45,5.0,1.5,200,

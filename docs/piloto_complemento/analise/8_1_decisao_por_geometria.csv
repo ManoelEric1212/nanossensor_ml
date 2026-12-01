@@ -1,0 +1,2 @@
+sinal,geometry_id,radius_nm,height_nm,n_niveis,S_nm_RIU,R2,FWHM_nm,FOM,troca_modo,erro_indice_fora_da_grade,resolucao_pp_dl_0.1nm,resolucao_pp_dl_0.5nm,resolucao_pp_dl_1nm,S_ar_nm_RIU,S_relativa_ao_ar,ok_linear,ok_sem_troca,ok_sensibilidade,ok_resolucao,aprovada
+ext,cylinder_r140.0_h100.0_piloto_complemento,140.0,100.0,7,717.8984920273706,0.8613525941846768,361.4035114777383,1.9864181426792575,True,0.011466594195506108,0.15508143682122225,0.7754071841061112,1.5508143682122224,381.45234359858375,1.8820135832822185,False,False,True,True,False
