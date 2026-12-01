@@ -1,0 +1,23 @@
+geometry_id,radius_nm,height_nm,n_niveis,niveis,conjunto
+cylinder_r50.0_h100.0_campanha_p1,50.0,100.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h120.0_campanha_p1,50.0,120.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h130.0_campanha_p1,50.0,130.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h140.0_campanha_p1,50.0,140.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h150.0_campanha_p1,50.0,150.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h160.0_campanha_p1,50.0,160.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r50.0_h170.0_campanha_p1,50.0,170.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h100.0_campanha_p1,60.0,100.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h110.0_campanha_p1,60.0,110.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h130.0_campanha_p1,60.0,130.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h140.0_campanha_p1,60.0,140.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h150.0_campanha_p1,60.0,150.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h160.0_campanha_p1,60.0,160.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r60.0_h170.0_campanha_p1,60.0,170.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r70.0_h130.0_campanha_p1,70.0,130.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r70.0_h140.0_campanha_p1,70.0,140.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r70.0_h150.0_campanha_p1,70.0,150.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r70.0_h160.0_campanha_p1,70.0,160.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r70.0_h170.0_campanha_p1,70.0,170.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r80.0_h130.0_campanha_p1,80.0,130.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r80.0_h140.0_campanha_p1,80.0,140.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem
+cylinder_r80.0_h150.0_campanha_p1,80.0,150.0,6,"1.36, 1.38, 1.40, 1.42, 1.44, 1.46",modelagem

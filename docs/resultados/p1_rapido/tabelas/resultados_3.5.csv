@@ -1,0 +1,3 @@
+etapa,secao,protocolo,representacao,modelo,divisao,residuo_soma_rel_medio,residuo_soma_rel_p95,erro_pico_ext_MAE_nm,erro_pico_ext_p95_nm
+A,3.5,consistencia,ext,MLP,0,0.007171105407908394,0.023163193332549462,6.01320793989153,19.175776157103297
+A,3.5,consistencia,ext,MLP,1,0.0033166349993790315,0.008736121124067386,1.8036362999099955,4.723768070326668
