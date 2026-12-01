@@ -25,5 +25,6 @@ Teste completo: 0,74 FC. Por simulação (200 frequências): 60 × 170 com 2 nm,
 Na v2 o refino local torna a grade não uniforme em x e y, e o Tidy3D avisa que o cancelamento do campo incidente na região
 de campo espalhado pode não ser ideal. O background usa a mesma grade e a mesma fonte, então o campo incidente residual é
 praticamente igual nas duas simulações e se cancela na subtração (sinais = completa − background). A convergência e a ponte
-com a base do ar foram consistentes com essa configuração. A verificar: a razão entre o fluxo de espalhamento do background
-(campo residual) e o da simulação completa deve ser pequena. Declarar como limitação.
+com a base do ar foram consistentes com essa configuração. **Verificado** (campanha p1 + adensamento, 162 simulações): a razão entre o máximo do fluxo de
+espalhamento do background (campo incidente residual) e o da simulação completa tem média 3,5 × 10⁻¹² e máximo 8,8 × 10⁻¹².
+O efeito do aviso é desprezível.
