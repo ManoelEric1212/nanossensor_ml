@@ -173,6 +173,7 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
     m = pd.DataFrame(linhas, columns=COLUNAS_MANIFESTO)
     if c.arq_manifesto.exists():  # preserva tarefas já enviadas
         antigo = c.ler().set_index("tarefa")
+        _conferir_tarefas_enviadas(antigo, m.set_index("tarefa"), nome)
         m = m.set_index("tarefa")
         for col in ["task_id", "status", "custo_estimado", "arquivo_resultado"]:
             com = antigo.index.intersection(m.index)
@@ -181,6 +182,23 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
         m = m.reset_index()
     c.gravar(m)
     return m
+
+
+def _conferir_tarefas_enviadas(antigo: pd.DataFrame, novo: pd.DataFrame, nome: str):
+    """Impede que uma tarefa já enviada à nuvem mude de condição física (misturaria resultados de planos diferentes)."""
+    enviadas = antigo[antigo["task_id"].fillna("").astype(str) != ""]
+    comuns = enviadas.index.intersection(novo.index)
+    cols = ["tipo", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm", "fator_dominio"]
+    mudou = []
+    for t in comuns:
+        a, b = enviadas.loc[t, cols], novo.loc[t, cols]
+        iguais = all((pd.isna(x) and pd.isna(y)) or (str(x) == str(y)) or
+                     (isinstance(x, (int, float)) and isinstance(y, (int, float)) and np.isclose(x, y)) for x, y in zip(a, b))
+        if not iguais:
+            mudou.append(t)
+    if mudou:
+        raise ValueError(f"As tarefas {mudou[:5]}{'…' if len(mudou) > 5 else ''} já foram enviadas na campanha '{nome}' com outra "
+                         "condição física. Use outro nome de campanha (ex.: --campanha {nome}_v2).")
 
 
 def _agora():

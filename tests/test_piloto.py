@@ -59,3 +59,10 @@ def test_planejar_manual(tmp_path):
     assert list(zip(esc.radius_nm, esc.height_nm)) == [(140, 130), (60, 160), (140, 100)]
     assert esc["papel"].str.startswith("manual_").all()
     assert set(res["piloto"].loc[res["piloto"].tipo == "completa", "radius_nm"]) == {140, 60}
+
+
+def test_planejar_uma_geometria(tmp_path):
+    from nanossensor.piloto import ler_geometrias
+    base = pd.read_csv(gerar_base(tmp_path / "base.csv"))
+    res = planejar(base, tmp_path / "p", geometrias=ler_geometrias(["140x100"]))
+    assert len(res["escolhidas"]) == 1 and (res["verificacao"]["radius_nm"].dropna() == 140).all()
