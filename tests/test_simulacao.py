@@ -66,3 +66,18 @@ def test_manifesto_relido_aceita_texto(tmp_path):
 def test_fator_run_time():
     a = sm.montar_simulacao(80, 120, 1.4, 30); b = sm.montar_simulacao(80, 120, 1.4, 30, fator_run_time=40)
     assert np.isclose(b.run_time, 2 * a.run_time)
+
+
+def test_preparar_recusa_tarefa_enviada_com_outra_geometria(tmp_path):
+    def tarefas(r):
+        return pd.DataFrame([
+            {"tarefa": "P001", "tipo": "completa", "family": "cylinder", "radius_nm": r, "height_nm": 120, "n_top": 1.40, "n_freqs": 30},
+            {"tarefa": "P002", "tipo": "background", "family": "cylinder", "radius_nm": np.nan, "height_nm": np.nan, "n_top": 1.40, "n_freqs": 30}])
+    tarefas(80).to_csv(tmp_path / "a.csv", index=False)
+    sm.preparar(tmp_path / "a.csv", "c", raiz=tmp_path)
+    c = sm.Campanha("c", tmp_path); m = c.ler(); m.loc[:, "task_id"] = ["fdve-1", "fdve-2"]; m.loc[:, "status"] = "iniciada"; c.gravar(m)
+    sm.preparar(tmp_path / "a.csv", "c", raiz=tmp_path)            # mesma condição: aceita e preserva os IDs
+    assert sm.Campanha("c", tmp_path).ler()["task_id"].tolist() == ["fdve-1", "fdve-2"]
+    tarefas(100).to_csv(tmp_path / "b.csv", index=False)
+    with pytest.raises(ValueError, match="outra condição"):
+        sm.preparar(tmp_path / "b.csv", "c", raiz=tmp_path)
