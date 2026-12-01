@@ -448,3 +448,58 @@ def analisar_verificacao(df: pd.DataFrame, saida: Path | None = None, malha_ref=
     if saida is not None and len(tab):
         saida = Path(saida); saida.mkdir(parents=True, exist_ok=True); tab.to_csv(saida / "verificacao_convergencia.csv", index=False)
     return tab
+
+
+
+# ------------------------------------------------------------------ convergência da configuração v2
+def planejar_convergencia_v2(saida: Path, n_freqs=200) -> pd.DataFrame:
+    """Teste de convergência da configuração v2 (malha local e margem até a PML) antes da campanha.
+
+    60 × 170 nm em n = 1,45: malha na partícula de 3, 2 e 1 nm (1 nm = referência) e margem de 400 nm;
+    110 × 160 nm (uma das maiores do escopo) com 3 e 2 nm; e uma ponte com a base do ar (60 × 170, n = 1,10, 2 nm).
+    Na v2 cada background é da mesma geometria e configuração da simulação completa.
+    """
+    casos = [(60, 170, 1.45, 3, 200, "malha"), (60, 170, 1.45, 2, 200, "malha"), (60, 170, 1.45, 1, 200, "malha_referencia"),
+             (60, 170, 1.45, 2, 400, "margem"), (110, 160, 1.45, 3, 200, "malha_particula_maior"),
+             (110, 160, 1.45, 2, 200, "malha_particula_maior"), (60, 170, 1.10, 2, 200, "ponte_base_ar")]
+    linhas = []
+    for k, (r, h, n, dl, mp, estudo) in enumerate(casos):
+        for tipo in ("completa", "background"):
+            linhas.append({"tarefa": f"K{2 * k + (tipo == 'background') + 1:03d}", "tipo": tipo, "estudo": estudo, "family": "cylinder",
+                           "radius_nm": r, "height_nm": h, "n_top": n, "n_freqs": n_freqs, "versao_config": "v2",
+                           "dl_particula_nm": dl, "margem_pml_nm": mp})
+    t = pd.DataFrame(linhas)
+    saida = Path(saida); saida.mkdir(parents=True, exist_ok=True); t.to_csv(saida / "convergencia_v2_tarefas.csv", index=False)
+    return t
+
+
+def analisar_convergencia_v2(df: pd.DataFrame, saida: Path | None = None) -> pd.DataFrame:
+    """Compara cada configuração v2 com a mais refinada da mesma geometria e índice (menor malha, margem 200 nm)."""
+    from .representacoes import SINAIS
+    df = _preparar(df)
+    df = df[df.get("versao_config", "v1").astype(str) == "v2"] if "versao_config" in df else df.iloc[0:0]
+    linhas = []
+    for (r, h, n), d in df.groupby(["radius_nm", "height_nm", "n_top"]):
+        configs = d[["dl_particula_nm", "margem_pml_nm"]].drop_duplicates()
+        base_m = configs[np.isclose(configs["margem_pml_nm"], 200)]
+        if len(configs) < 2 or base_m.empty:
+            continue
+        dl_ref = base_m["dl_particula_nm"].min()
+        ref = d[np.isclose(d["dl_particula_nm"], dl_ref) & np.isclose(d["margem_pml_nm"], 200)].sort_values("lambda_nm")
+        pk = Picos(ref["lambda_nm"].to_numpy(float))
+        for cfg in configs.itertuples():
+            if np.isclose(cfg.dl_particula_nm, dl_ref) and np.isclose(cfg.margem_pml_nm, 200):
+                continue
+            dv = d[np.isclose(d["dl_particula_nm"], cfg.dl_particula_nm) & np.isclose(d["margem_pml_nm"], cfg.margem_pml_nm)].sort_values("lambda_nm")
+            for s in SINAIS:
+                y0 = ref[s].to_numpy(float); y1 = np.interp(ref["lambda_nm"], dv["lambda_nm"], dv[s].to_numpy(float))
+                p0 = pk.parabola(y0, pk.escolher(y0))[0]; p1 = pk.parabola(y1, pk.escolher(y1))[0]
+                linhas.append({"radius_nm": r, "height_nm": h, "n_top": n, "referencia": f"dl={dl_ref:g} nm, margem=200 nm",
+                               "comparada": f"dl={cfg.dl_particula_nm:g} nm, margem={cfg.margem_pml_nm:g} nm", "sinal": s,
+                               "R2": 1 - np.sum((y0 - y1) ** 2) / np.sum((y0 - y0.mean()) ** 2),
+                               "erro_rel_max": float(np.max(np.abs(y0 - y1)) / max(np.max(np.abs(y0)), 1e-30)),
+                               "desloc_pico_nm": p1 - p0})
+    tab = pd.DataFrame(linhas)
+    if saida is not None and len(tab):
+        Path(saida).mkdir(parents=True, exist_ok=True); tab.to_csv(Path(saida) / "convergencia_v2.csv", index=False)
+    return tab

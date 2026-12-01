@@ -111,3 +111,7 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
   1,365…1,445. Parte 1 (22 geometrias, grade) ≈ 6,3 FC; parte 2 (testes + 13 geometrias) ≈ 8,4 FC. Cada parte é uma
   campanha própria (`campanha_p1`, `campanha_p2`), que deve ser enviada e baixada com a mesma conta do Tidy3D.
 - Verificação numérica: `simular ... --campanha verificacao` e `analisar-verificacao`.
+- **Verificação da v1 (configuração da base): não convergida** (pico até ~8 nm com malha fina; caixa de espalhamento
+  encostada na borda; ΔR/ΔT dependem do domínio). Ver `docs/verificacao/RESULTADO_V1.md`. Conclusões de ML (H1–H4)
+  seguem válidas; valores físicos absolutos têm incerteza numérica. A campanha dos combustíveis deve usar a **v2**,
+  depois do teste `convergencia_v2`. Não misturar v1 e v2 numa mesma base de treino.

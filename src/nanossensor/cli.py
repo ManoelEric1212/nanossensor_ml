@@ -68,6 +68,11 @@ def main(argv=None):
     p = sub.add_parser("analisar-verificacao", help="convergência: malha fina e domínio maior × configuração padrão")
     p.add_argument("--base", default="dados/dataset_long_verificacao.csv")
     p.add_argument("--saida", default="docs/verificacao")
+    p = sub.add_parser("planejar-convergencia", help="teste de convergência da configuração v2 (malha local e margem)")
+    p.add_argument("--saida", default="docs/verificacao_v2")
+    p = sub.add_parser("analisar-convergencia", help="compara as configurações v2 com a mais refinada")
+    p.add_argument("--base", default="dados/dataset_long_convergencia_v2.csv")
+    p.add_argument("--saida", default="docs/verificacao_v2")
     p = sub.add_parser("comparar-ponte", help="compara simulações novas com as da base nas mesmas condições (r, h, n_top)")
     p.add_argument("--nova", required=True, help="base longa nova (ex.: dados/dataset_long_fumaca.csv)")
     p.add_argument("--base", default="dados/dataset_long_air.csv")
@@ -116,6 +121,19 @@ def main(argv=None):
         print(res["decisao"][cols].round(4).to_string(index=False))
         print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
         return 0
+    if a.cmd == "planejar-convergencia":
+        from .piloto import planejar_convergencia_v2
+        t = planejar_convergencia_v2(Path(a.saida))
+        print(t.groupby(["estudo", "dl_particula_nm", "margem_pml_nm"]).size().to_string())
+        print(f"\n{len(t)} tarefas em {a.saida}/convergencia_v2_tarefas.csv"); return 0
+    if a.cmd == "analisar-convergencia":
+        import pandas as pd
+        from .piloto import analisar_convergencia_v2
+        tab = analisar_convergencia_v2(pd.read_csv(a.base), Path(a.saida))
+        if tab.empty:
+            print("Sem configurações v2 comparáveis na base."); return 1
+        print(tab[["radius_nm", "height_nm", "n_top", "comparada", "sinal", "R2", "erro_rel_max", "desloc_pico_nm"]].round(4).to_string(index=False))
+        print(f"\nGravado em {a.saida}/convergencia_v2.csv"); return 0
     if a.cmd == "analisar-verificacao":
         import pandas as pd
         from .piloto import analisar_verificacao
