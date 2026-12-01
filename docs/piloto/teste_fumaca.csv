@@ -1,0 +1,3 @@
+tarefa,tipo,papel_geometria,uso_do_indice,family,radius_nm,height_nm,n_top,n_freqs,lambda_min_nm,lambda_max_nm
+P018,completa,sensibilidade_mediana,ponte_base_ar,cylinder,60.0,170.0,1.1,200,400,1200
+P036,background,,ponte_base_ar,cylinder,,,1.1,200,400,1200
