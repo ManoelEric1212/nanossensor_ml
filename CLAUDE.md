@@ -101,3 +101,13 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
 - Cada rodada grava em `resultados/<modo>_<AAAAMMDD_HHMM>/` (tabelas CSV e LaTeX, figuras PNG, configuração e registro de execução). Nunca sobrescrever rodadas anteriores.
 - Figuras em português, com rótulos sem nomes de código.
 - Testes com `pytest`, usando uma base sintética pequena com a mesma estrutura da real.
+
+## Aplicação em combustíveis: estado (Sprint 3)
+- Piloto concluído (`docs/piloto/analise/`): partículas altas e finas são lineares, sem troca de modo e com bandas mais estreitas
+  na faixa 1,36–1,46; nas grandes, a ressonância vai para o infravermelho próximo e sai da janela de 400–1200 nm.
+- **Decisão de escopo (autor):** só geometrias com ressonância no visível (pico previsto em n = 1,46 ≤ 750 nm).
+  Justificativa em `docs/piloto/DECISAO_ESCOPO.md`.
+- Campanha em `docs/campanha/` (`planejar-campanha`): 35 geometrias; grade 1,36–1,46 (passo 0,01) + índices de teste
+  1,365…1,445. Parte 1 (22 geometrias, grade) ≈ 6,3 FC; parte 2 (testes + 13 geometrias) ≈ 8,4 FC. Cada parte é uma
+  campanha própria (`campanha_p1`, `campanha_p2`), que deve ser enviada e baixada com a mesma conta do Tidy3D.
+- Verificação numérica: `simular ... --campanha verificacao` e `analisar-verificacao`.
