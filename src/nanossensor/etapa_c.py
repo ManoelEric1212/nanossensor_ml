@@ -125,3 +125,107 @@ def secao_5_5(ctx):
         d = pd.concat(p); ctx.reg.registrar("C", "5.5", nome, rep, "SVR", -1, metricas(d["y_true"], d["y_pred"]), niveis_avaliados=str(niveis))
     df = ctx.reg.salvar_secao("5.5")
     print(df[["protocolo", "MAE", "RMSE", "R2"]].round(5).to_string(index=False))
+
+
+# ------------------------------------------------------------------ 5.6 aumento com geometrias sintéticas
+REPS_AUMENTO_GEO = ["esp_5", "esp_ext_abs", "esp_ext_dT"]
+
+
+def geometrias_intermediarias(geos_tr: np.ndarray, passo=5.0, raio_vizinhanca=10.0, vizinhos_min=2) -> np.ndarray:
+    """Geometrias (r, h) em meio-passo da grade de treino, cercadas por geometrias de treino (só interpolação).
+
+    Exige ao menos uma coordenada em meio-passo, de modo que nunca coincidam com geometrias da grade original
+    (onde estão as geometrias de teste).
+    """
+    geos_tr = np.asarray(geos_tr, float)
+    rs, hs = np.unique(geos_tr[:, 0]), np.unique(geos_tr[:, 1])
+    cand_r = np.unique(np.r_[rs, rs + passo]); cand_h = np.unique(np.r_[hs, hs + passo])
+    orig_r, orig_h = set(np.round(rs, 6)), set(np.round(hs, 6))
+    out = []
+    for r in cand_r:
+        for h in cand_h:
+            if round(r, 6) in orig_r and round(h, 6) in orig_h:
+                continue                                  # ponto da grade original: poderia ser uma geometria de teste
+            if not (rs.min() <= r <= rs.max() and hs.min() <= h <= hs.max()):
+                continue
+            viz = np.sum((np.abs(geos_tr[:, 0] - r) <= raio_vizinhanca) & (np.abs(geos_tr[:, 1] - h) <= raio_vizinhanca))
+            if viz >= vizinhos_min:
+                out.append((r, h))
+    return np.array(out, float).reshape(-1, 2)
+
+
+def _curvas_sinteticas(ctx, modelo_direto, geos: np.ndarray, niveis) -> tuple[np.ndarray, np.ndarray]:
+    """Cubo sintético [geometria × nível, sinal, λ] e os índices correspondentes."""
+    NL = ctx.NL; blocos, ns = [], []
+    for n in niveis:
+        grade = np.column_stack([np.repeat(geos[:, 0], NL), np.repeat(geos[:, 1], NL), np.full(len(geos) * NL, n),
+                                 np.tile(ctx.LAM, len(geos))])
+        blocos.append(ctx.para_cubo(modelo_direto.predict(grade), len(geos))); ns.append(np.full(len(geos), n))
+    return np.concatenate(blocos), np.concatenate(ns)
+
+
+def _metricas_concentracao(y_true, y_pred) -> dict:
+    """Erro em pontos percentuais de etanol (Nita et al., 20 °C), só para índices dentro da faixa calibrada."""
+    from .combustivel import CalibracaoNita
+    cal = CalibracaoNita()
+    lo, hi = float(cal.indice(1.0, 20)), float(cal.indice(0.0, 20))
+    ok = (np.asarray(y_true) >= lo - 1e-9) & (np.asarray(y_true) <= hi + 1e-9)
+    if not ok.any():
+        return {}
+    e = 100 * (cal.concentracao(np.asarray(y_pred)[ok], 20) - cal.concentracao(np.asarray(y_true)[ok], 20))
+    return {"MAE_pp": float(np.mean(np.abs(e))), "RMSE_pp": float(np.sqrt(np.mean(e ** 2))), "p95_pp": float(np.quantile(np.abs(e), 0.95))}
+
+
+def secao_5_6(ctx):
+    """5.6 — Aumento do treino do inverso com geometrias sintéticas intermediárias (geração pelo modelo direto).
+
+    Pergunta: curvas de geometrias que não foram simuladas, geradas pelo modelo direto, melhoram a estimativa do índice
+    em geometrias novas? Compara o mesmo SVR com e sem o aumento, em geometria nova e no protocolo combinado.
+    """
+    reps = [r for r in ctx.p.get("REPS_AUMENTO_GEO", REPS_AUMENTO_GEO) if r in COMBOS or r.endswith("_norm")]
+    combinado = ctx.p.get("AUMENTO_GEO_COMBINADO", True)
+    with Cronometro(ctx.reg, "5.6 aumento com geometrias sintéticas"):
+        for s, tr, te, *_ in ctx.DIVISOES:
+            geos_tr = ctx.sims.iloc[tr][["radius_nm", "height_nm"]].drop_duplicates().to_numpy(float)
+            sint = geometrias_intermediarias(geos_tr)
+            casos = [("geometria_nova", None)] + ([("combinado", lv) for lv in ctx.NIVEIS] if combinado else [])
+            for prot, lv in casos:
+                tr_k = tr if lv is None else tr[np.abs(ctx.n_true[tr] - lv) > 1e-9]
+                te_k = te if lv is None else te[np.abs(ctx.n_true[te] - lv) < 1e-9]
+                if len(te_k) == 0:
+                    continue
+                direto = treinar_direto(ctx, ctx.modelo_direto_adotado, tr_k, s)
+                niveis = np.unique(ctx.n_true[tr_k])
+                Cs, ns = _curvas_sinteticas(ctx, direto, sint, niveis) if len(sint) else (None, np.array([]))
+                Rs = construir_representacoes(Cs, ctx.LAM) if Cs is not None else None
+                for rep in reps:
+                    Xr = ctx.REPS[rep].to_numpy(); Xtr, ytr = Xr[tr_k], ctx.n_true[tr_k]
+                    for com in (False, True):
+                        if com and Rs is None:
+                            continue
+                        X = np.vstack([Xtr, Rs[rep].to_numpy()]) if com else Xtr
+                        y = np.r_[ytr, ns] if com else ytr
+                        m = modelo_inverso("SVR", ctx.p, X.shape[1], ctx.n_jobs).fit(X, y)
+                        p = m.predict(Xr[te_k])
+                        ctx.reg.registrar("C", "5.6", f"{prot}_{'com' if com else 'sem'}_aumento", rep, "SVR", s,
+                                          metricas(ctx.n_true[te_k], p), nivel_retirado=lv if lv is not None else np.nan,
+                                          n_geometrias_sinteticas=len(sint) if com else 0, n_geometrias_fdtd=len(geos_tr),
+                                          **_metricas_concentracao(ctx.n_true[te_k], p))
+            print(f"  divisão {s}: {len(geos_tr)} geometrias FDTD + {len(sint)} sintéticas", flush=True)
+    df = ctx.reg.salvar_secao("5.6")
+    if not len(df):
+        return
+    df["protocolo_base"] = df["protocolo"].str.replace("_com_aumento", "").str.replace("_sem_aumento", "")
+    df["aumento"] = np.where(df["protocolo"].str.endswith("com_aumento"), "com", "sem")
+    cols = ["MAE"] + [c for c in ["MAE_pp", "RMSE_pp", "p95_pp"] if c in df]
+    tab = df.groupby(["protocolo_base", "representacao", "aumento"])[cols].mean().unstack("aumento")
+    ctx.reg.salvar_tabela(tab.reset_index(), "5_6_aumento_geometrias")
+    print(tab.round(4).to_string())
+    met = "MAE_pp" if "MAE_pp" in df else "MAE"
+    g = df.groupby(["protocolo_base", "representacao", "aumento"])[met].mean().unstack("aumento")
+    fig, axs = plt.subplots(1, g.index.get_level_values(0).nunique(), figsize=(11, 4), squeeze=False)
+    for ax, (prot, d) in zip(axs[0], g.groupby(level=0)):
+        d = d.droplevel(0); x = np.arange(len(d))
+        ax.bar(x - 0.2, d.get("sem", np.nan), 0.4, label="só FDTD"); ax.bar(x + 0.2, d.get("com", np.nan), 0.4, label="FDTD + geometrias sintéticas")
+        ax.set_xticks(x, d.index, rotation=20); ax.set(title=prot, ylabel="MAE (pp de etanol)" if met == "MAE_pp" else "MAE de n_top")
+    axs[0, 0].legend(fontsize=8); plt.tight_layout(); ctx.reg.salvar_figura("5_6_aumento_geometrias")
