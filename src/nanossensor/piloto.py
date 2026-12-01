@@ -270,3 +270,32 @@ def analisar(df_piloto: pd.DataFrame, saida: Path, ref_ar: pd.DataFrame | None =
           _tabela_md(ext.round(4))]
     (saida / "DECISAO_PILOTO.md").write_text("\n".join(md), encoding="utf-8")
     return {"metricas": tab, "decisao": ext, "aprovadas": aprov}
+
+
+def comparar_ponte(df_nova: pd.DataFrame, df_base: pd.DataFrame, tol_pico_nm=2.0, r2_min=0.999) -> pd.DataFrame:
+    """Compara simulações novas com as da base nas mesmas condições (r, h, n_top), nos λ da base.
+
+    As curvas novas (ex.: 200 frequências) são interpoladas nos 50 λ da base. Para cada sinal: R², erro relativo máximo
+    (em relação ao máximo absoluto da curva da base) e diferença na posição do pico (parabólica). Serve para confirmar
+    que o fluxo novo (simulação + download + ingestão) reproduz a base antes de rodar campanhas maiores.
+    """
+    from .representacoes import SINAIS
+    nova, base = _preparar(df_nova), _preparar(df_base)
+    lam_b = np.sort(base["lambda_nm"].unique()); pk = Picos(lam_b)
+    linhas = []
+    for (r, h, n), dn in nova.groupby(["radius_nm", "height_nm", "n_top"]):
+        db = base[np.isclose(base["radius_nm"], r) & np.isclose(base["height_nm"], h) & np.isclose(base["n_top"], n)]
+        if db.empty:
+            continue
+        db = db.sort_values("lambda_nm"); dn = dn.sort_values("lambda_nm")
+        for s in SINAIS:
+            yb = db[s].to_numpy(float); yn = np.interp(db["lambda_nm"], dn["lambda_nm"], dn[s].to_numpy(float))
+            r2 = 1 - np.sum((yb - yn) ** 2) / np.sum((yb - yb.mean()) ** 2)
+            erro_rel = float(np.max(np.abs(yb - yn)) / max(np.max(np.abs(yb)), 1e-30))
+            pb = pk.parabola(yb, pk.escolher(yb))[0]
+            pk_n = Picos(dn["lambda_nm"].to_numpy(float)); yfn = dn[s].to_numpy(float)
+            pn = pk_n.parabola(yfn, pk_n.escolher(yfn))[0]
+            linhas.append({"radius_nm": r, "height_nm": h, "n_top": n, "sinal": s, "R2": r2, "erro_rel_max": erro_rel,
+                           "pico_base_nm": pb, "pico_nova_nm": pn, "dif_pico_nm": pn - pb,
+                           "confere": bool(r2 >= r2_min and abs(pn - pb) <= tol_pico_nm)})
+    return pd.DataFrame(linhas)
