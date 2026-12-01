@@ -40,6 +40,7 @@ def main(argv=None):
     p.add_argument("--config", required=True, help="configuração da base atual (ex.: config/completo.yaml)")
     p.add_argument("--saida", default="docs/piloto")
     p.add_argument("--n-freqs", type=int, default=200)
+    p.add_argument("--geometrias", nargs="+", help="escolha manual, raio x altura em nm (ex.: 140x130 60x170 140x100)")
     p = sub.add_parser("ingerir", help="converte saídas do Tidy3D em base longa (ou verifica a convenção de sinais)")
     p.add_argument("--entrada", nargs="+", required=True, help="CSVs ou pastas com CSVs")
     p.add_argument("--saida", help="arquivo da base longa a gravar")
@@ -191,7 +192,9 @@ def main(argv=None):
         import pandas as pd
         from .drive import localizar_base
         from .piloto import planejar
-        res = planejar(pd.read_csv(localizar_base(cfg)), Path(a.saida), n_freqs=a.n_freqs)
+        from .piloto import ler_geometrias
+        res = planejar(pd.read_csv(localizar_base(cfg)), Path(a.saida), n_freqs=a.n_freqs,
+                       geometrias=ler_geometrias(a.geometrias) if a.geometrias else None)
         print(res["escolhidas"][["papel", "radius_nm", "height_nm", "S_ext_nm_RIU", "R2_ext", "FWHM_ext_nm"]].round(3).to_string(index=False))
         print(f"\n{(res['piloto']['tipo'] == 'completa').sum()} simulações completas + {(res['piloto']['tipo'] == 'background').sum()} backgrounds no piloto; "
               f"{len(res['verificacao'])} tarefas de verificação. Arquivos em {a.saida}/ (veja PROTOCOLO_PILOTO.md)")

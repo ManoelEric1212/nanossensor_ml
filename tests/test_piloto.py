@@ -49,3 +49,13 @@ def test_comparar_ponte(tmp_path):
     base = base[(base.radius_nm == 60) & (base.height_nm == 120)]
     tab = comparar_ponte(base.copy(), base)
     assert len(tab) == 5 and tab["confere"].all() and np.allclose(tab["dif_pico_nm"], 0)
+
+
+def test_planejar_manual(tmp_path):
+    from nanossensor.piloto import ler_geometrias
+    base = pd.read_csv(gerar_base(tmp_path / "base.csv"))
+    res = planejar(base, tmp_path / "p", geometrias=ler_geometrias(["140x130", "60x160", "140x100"]))
+    esc = res["escolhidas"]
+    assert list(zip(esc.radius_nm, esc.height_nm)) == [(140, 130), (60, 160), (140, 100)]
+    assert esc["papel"].str.startswith("manual_").all()
+    assert set(res["piloto"].loc[res["piloto"].tipo == "completa", "radius_nm"]) == {140, 60}
