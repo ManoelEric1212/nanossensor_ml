@@ -61,6 +61,16 @@ nanossensor viabilidade --rodada resultados/<rodada>               # usa os melh
 ```
 Novas campanhas (por exemplo, a faixa 1,36–1,46 dos combustíveis) usam um YAML próprio: veja `config/combustivel_piloto.yaml`.
 
+**Simulações no Tidy3D** (veja `docs/SIMULACAO.md`; a chave da API fica num `.env` local, fora do git):
+```bash
+pip install -e ".[simulacao]"
+nanossensor simular verificar-acesso
+nanossensor simular preparar --tarefas docs/piloto/piloto_tarefas.csv --campanha piloto
+nanossensor simular enviar --campanha piloto        # custo estimado + confirmação
+nanossensor simular status --campanha piloto
+nanossensor simular baixar --campanha piloto        # gera dados/dataset_long_piloto.csv
+```
+
 **Piloto (Sprint 2):**
 ```bash
 nanossensor planejar-piloto --config config/completo.yaml               # escolhe geometrias e gera docs/piloto/

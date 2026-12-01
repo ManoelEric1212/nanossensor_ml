@@ -64,7 +64,7 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 ## Próximos passos (roteiro)
 1. Execução completa (10 divisões, 500 árvores, MLP 500 iter., GP).
 2. **Sinais mensuráveis:** implementado como seção 4.11 (ΔT, absorção, absorção+ΔT, extinção, extinção+ΔT; bruto e normalizado; três protocolos e robustez). Falta rodar com a base real.
-3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`).
+3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`) e as simulações Tidy3D pelo projeto (`simulacao.py`, comando `simular`; ver `docs/SIMULACAO.md` e a skill `nanossensor-simulacao`).
 
 ## Estado dos resultados (rodada completo_v1, docs/resultados/completo_v1)
 - Direto: MLP (R² 0,9995 nos 4 sinais principais; ΔR 0,992).

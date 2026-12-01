@@ -7,3 +7,10 @@ __pycache__/
 *.egg-info/
 .venv/
 .ipynb_checkpoints/
+
+# simulações: chave e arquivos grandes fora do git (o manifesto.csv é versionado)
+.env
+simulacoes/*/sims/
+simulacoes/*/hdf5/
+simulacoes/*/csv/
+simulacoes/*/jobs/

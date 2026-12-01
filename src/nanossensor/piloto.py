@@ -119,24 +119,19 @@ def tarefas_piloto(esc: pd.DataFrame, n_freqs=200, lambda_min=400, lambda_max=12
 
 
 def tarefas_verificacao(g: pd.Series, n_freqs=200) -> pd.DataFrame:
-    """Convergência de malha e domínio (uma geometria, n = 1,00 e 1,45) e esfera para comparação com Mie."""
+    """Convergência: uma geometria, n = 1,00 e 1,45; configuração padrão, malha fina (2,5 nm) e domínio maior (×1,5).
+
+    Varia-se um fator de cada vez: a combinação malha fina + domínio maior custaria ~8× uma simulação padrão.
+    """
     linhas, k = [], 0
     for n in (1.00, 1.45):
-        for malha in (5.0, 2.5):
-            for dom in (1.0, 1.5):
+        for malha, dom in ((5.0, 1.0), (2.5, 1.0), (5.0, 1.5)):
                 for tipo in ("completa", "background"):
                     k += 1
                     linhas.append({"tarefa": f"V{k:03d}", "estudo": "convergencia", "tipo": tipo, "family": "cylinder",
                                    "radius_nm": g["radius_nm"] if tipo == "completa" else np.nan,
                                    "height_nm": g["height_nm"] if tipo == "completa" else np.nan, "n_top": n,
                                    "malha_xy_nm": malha, "fator_dominio": dom, "n_freqs": n_freqs, "observacao": ""})
-    for n in (1.00, 1.45):
-        for tipo in ("completa", "background"):
-            k += 1
-            linhas.append({"tarefa": f"V{k:03d}", "estudo": "mie", "tipo": tipo, "family": "sphere",
-                           "radius_nm": 40.0 if tipo == "completa" else np.nan, "height_nm": np.nan, "n_top": n,
-                           "malha_xy_nm": 2.5, "fator_dominio": 1.0, "n_freqs": n_freqs,
-                           "observacao": "SEM substrato: meio homogêneo de índice n_top em todo o domínio; exportar a permissividade do ouro usada"})
     return pd.DataFrame(linhas)
 
 
@@ -168,6 +163,16 @@ antes de investir numa campanha completa. Decisão por critérios objetivos (ver
 * Meio superior homogêneo, **não dispersivo**, com o índice da tarefa (aproximação refratométrica idealizada).
 * Um background por índice (compartilhado entre geometrias).
 
+## Como rodar
+```bash
+nanossensor simular preparar --tarefas docs/piloto/piloto_tarefas.csv --campanha piloto
+nanossensor simular enviar   --campanha piloto          # mostra o custo e pede confirmação
+nanossensor simular status   --campanha piloto
+nanossensor simular baixar   --campanha piloto          # gera dados/dataset_long_piloto.csv
+nanossensor analisar-piloto  --base dados/dataset_long_piloto.csv
+```
+Veja `docs/SIMULACAO.md` para a configuração da chave da API.
+
 ## Saídas esperadas (para `nanossensor ingerir`)
 Um CSV por simulação completa (ou um único CSV), com uma linha por comprimento de onda e as colunas:
 `family, radius_nm, height_nm, n_top, lambda_nm, raw_scat_full, raw_scat_bg, raw_abs_full, raw_abs_bg,
@@ -176,7 +181,7 @@ raw_refl_full, raw_refl_bg, raw_tran_full, raw_tran_bg` — ou já os cinco sina
 
 ## Arquivos
 * `piloto_tarefas.csv`: simulações do piloto.
-* `verificacao_tarefas.csv`: convergência de malha/domínio e esfera para comparação com Mie.
+* `verificacao_tarefas.csv`: convergência em n = 1,00 e 1,45 — configuração padrão, malha fina (2,5 nm) e domínio maior (×1,5), um fator de cada vez.
 * `candidatos.csv`: métricas de todas as geometrias completas (para escolher outras, se preferir).
 """
 

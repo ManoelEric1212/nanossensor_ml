@@ -49,6 +49,14 @@ def main(argv=None):
     p.add_argument("--base", required=True, help="base longa do piloto")
     p.add_argument("--referencia", default="docs/resultados/completo_v1", help="rodada da faixa do ar (para comparar S)")
     p.add_argument("--saida", default="docs/piloto/analise")
+    p = sub.add_parser("simular", help="simulações Tidy3D: verificar-acesso, preparar, enviar, iniciar, status, baixar, reenviar")
+    p.add_argument("acao", choices=["verificar-acesso", "preparar", "enviar", "iniciar", "status", "baixar", "reenviar"])
+    p.add_argument("--campanha", help="nome da campanha (pasta simulacoes/<campanha>)")
+    p.add_argument("--tarefas", help="CSV de tarefas (para 'preparar'), ex.: docs/piloto/piloto_tarefas.csv")
+    p.add_argument("--max-creditos", type=float, help="não inicia se o custo estimado passar deste valor")
+    p.add_argument("--sim", action="store_true", help="inicia sem pedir confirmação (use com --max-creditos)")
+    p.add_argument("--saida-base", help="arquivo da base longa gerada por 'baixar' (padrão: dados/dataset_long_<campanha>.csv)")
+    p.add_argument("--copiar-para", help="pasta para copiar a base gerada (ex.: a pasta do Google Drive para computador)")
     p = sub.add_parser("publicar", help="copia uma rodada para docs/resultados/<rodada> (para versionar no git)")
     p.add_argument("--config", required=True)
     p.add_argument("--rodada", required=True)
@@ -92,6 +100,31 @@ def main(argv=None):
                             "resolucao_pp_dl_0.5nm", "erro_indice_fora_da_grade", "aprovada"] if c in res["decisao"]]
         print(res["decisao"][cols].round(4).to_string(index=False))
         print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
+        return 0
+    if a.cmd == "simular":
+        from . import simulacao as sm
+        raiz = Path.cwd()
+        if a.acao == "verificar-acesso":
+            achou_env = sm.carregar_chave(raiz)
+            print("Chave carregada de", "SIMCLOUD_APIKEY/.env" if achou_env else "configuração do Tidy3D (~/.tidy3d), se existir")
+            ok = sm.verificar_acesso(raiz); print("Acesso ao Tidy3D OK." if ok else "Sem acesso: veja docs/SIMULACAO.md"); return 0 if ok else 1
+        if not a.campanha:
+            print("Informe --campanha."); return 1
+        if a.acao == "preparar":
+            if not a.tarefas:
+                print("Informe --tarefas."); return 1
+            m = sm.preparar(Path(a.tarefas), a.campanha, raiz)
+            print(m["tipo"].value_counts().to_string()); print(f"Simulações montadas e validadas em simulacoes/{a.campanha}/ (nada foi enviado).")
+        elif a.acao == "enviar":
+            sm.enviar(a.campanha, raiz, max_creditos=a.max_creditos, confirmar=not a.sim)
+        elif a.acao == "iniciar":
+            sm.iniciar_enviadas(a.campanha, raiz); print("Tarefas enviadas foram iniciadas.")
+        elif a.acao == "status":
+            sm.status(a.campanha, raiz)
+        elif a.acao == "baixar":
+            sm.baixar(a.campanha, raiz, Path(a.saida_base) if a.saida_base else None, Path(a.copiar_para) if a.copiar_para else None)
+        elif a.acao == "reenviar":
+            sm.reenviar(a.campanha, raiz)
         return 0
     if a.cmd == "publicar":
         import shutil
