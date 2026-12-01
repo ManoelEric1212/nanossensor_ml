@@ -12,9 +12,12 @@ from sklearn.model_selection import GroupKFold
 from .etapa_a import treinar_direto, prever_curvas, avaliar_curvas, predicoes_adotado
 from .modelos import modelo_inverso
 from .registro import metricas, Cronometro
-from .representacoes import construir_representacoes, SINAIS, COMBOS, NOME_PT
+from .representacoes import construir_representacoes, normalizar_por_curva, SINAIS, COMBOS, NOME_PT
 
-REPS_C = ["esp_ext", "esp_ext_dT", "esp_ext_scat", "esp_3", "esp_5", "carac_v2"]
+# Inclui os sinais mensuráveis (seção 4.11): absorção e transmissão, brutos e normalizados.
+REPS_C = ["esp_ext", "esp_ext_dT", "esp_ext_scat", "esp_3", "esp_5", "carac_v2",
+          "esp_dT", "esp_dT_norm", "esp_abs_dT", "esp_abs_dT_norm", "esp_ext_dT_norm"]
+REPS_POUCAS = ["esp_5", "esp_ext_dT", "esp_abs_dT", "esp_abs_dT_norm"]
 
 
 def sinteticas(ctx, s, tr, te):
@@ -75,9 +78,10 @@ def secao_5_4(ctx):
                 sub = set(np.random.default_rng(s).choice(gtr, n_geo, replace=False))
                 in_sub = ctx.sims["geometry_id"].iloc[tr].isin(sub).to_numpy(); tr_sub, tr_resto = tr[in_sub], tr[~in_sub]
                 Cs = prever_curvas(ctx, treinar_direto(ctx, ctx.modelo_direto_adotado, tr_sub, s), tr); pos = {g: l for l, g in enumerate(tr)}
-                for rep in ["esp_5", "esp_ext_dT"]:
-                    k = [SINAIS.index(x) for x in COMBOS[rep]]
-                    S_tr = Cs[:, k, :].reshape(len(tr), -1); R_tr = ctx.REPS[rep].iloc[tr].to_numpy(); R_te = ctx.REPS[rep].iloc[te].to_numpy()
+                for rep in REPS_POUCAS:
+                    base = rep.removesuffix("_norm"); k = [SINAIS.index(x) for x in COMBOS[base]]
+                    Cbase = normalizar_por_curva(Cs) if rep.endswith("_norm") else Cs
+                    S_tr = Cbase[:, k, :].reshape(len(tr), -1); R_tr = ctx.REPS[rep].iloc[tr].to_numpy(); R_te = ctx.REPS[rep].iloc[te].to_numpy()
                     l_sub = [pos[i] for i in tr_sub]; l_resto = [pos[i] for i in tr_resto]
                     casos = {"so_FDTD_n": (R_tr[l_sub], ctx.n_true[tr_sub]),
                              "so_sinteticas": (S_tr, ctx.n_true[tr]),
@@ -90,8 +94,8 @@ def secao_5_4(ctx):
         return
     t = df.groupby(["representacao", "n_geometrias_FDTD", "protocolo"])["MAE"].mean().unstack("protocolo")
     print(t.round(5).to_string())
-    fig, axs = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
-    for ax, rep in zip(axs, ["esp_5", "esp_ext_dT"]):
+    fig, axs = plt.subplots(1, len(REPS_POUCAS), figsize=(6 * len(REPS_POUCAS), 4), sharey=True)
+    for ax, rep in zip(axs, REPS_POUCAS):
         if rep in t.index.get_level_values(0):
             for caso in t.columns: ax.plot(t.loc[rep].index, t.loc[rep][caso], "o-", label=caso)
         ax.set(title=rep, xlabel="nº de geometrias FDTD", yscale="log")

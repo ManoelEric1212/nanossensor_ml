@@ -1,0 +1,43 @@
+"""Planejamento e análise do piloto de combustíveis; ingestão de novas simulações."""
+import numpy as np
+import pandas as pd
+from nanossensor.sintetica import gerar_base
+from nanossensor.piloto import planejar, analisar, N_PILOTO, N_FORA_GRADE, N_PONTE
+from nanossensor.ingestao import ingerir, verificar, FLUXOS
+
+
+def test_planejar(tmp_path):
+    base = pd.read_csv(gerar_base(tmp_path / "base.csv"))
+    res = planejar(base, tmp_path / "piloto", n_freqs=200)
+    esc = res["escolhidas"]
+    assert len(esc) == 3 and esc["geometry_id"].nunique() == 3
+    n_niveis = len(N_PILOTO) + len(N_FORA_GRADE) + len(N_PONTE)
+    assert (res["piloto"]["tipo"] == "completa").sum() == 3 * n_niveis
+    assert (res["piloto"]["tipo"] == "background").sum() == n_niveis
+    assert (tmp_path / "piloto" / "PROTOCOLO_PILOTO.md").exists()
+
+
+def test_analisar_piloto(tmp_path):
+    niveis = sorted(N_PILOTO + N_FORA_GRADE + N_PONTE)
+    base = pd.read_csv(gerar_base(tmp_path / "p.csv", raios=[60, 100, 140], alturas=[120], niveis=niveis))
+    base = base[base["radius_nm"].isin([60, 100, 140]) & (base["height_nm"] == 120)]
+    res = analisar(base, tmp_path / "analise")
+    d = res["decisao"]
+    assert len(d) == 3 and {"aprovada", "resolucao_pp_dl_0.5nm", "erro_indice_fora_da_grade"} <= set(d.columns)
+    assert d["R2"].min() > 0.99 and d["erro_indice_fora_da_grade"].max() < 0.005
+    assert (tmp_path / "analise" / "DECISAO_PILOTO.md").exists()
+
+
+def test_ingestao_e_verificacao(tmp_path):
+    base = pd.read_csv(gerar_base(tmp_path / "b.csv", raios=[60, 80], alturas=[120], niveis=[1.36, 1.40]))
+    rng = np.random.default_rng(0)
+    bruto = base[["family", "radius_nm", "height_nm", "n_top", "lambda_nm"]].copy()
+    for k, (col, sinal) in FLUXOS.items():
+        bg = rng.random(len(base)); bruto[f"raw_{k}_bg"] = bg; bruto[f"raw_{k}_full"] = bg + sinal * base[col].to_numpy()
+    bruto = bruto.dropna(subset=["radius_nm", "height_nm"])
+    bruto.to_csv(tmp_path / "saida_tidy3d.csv", index=False)
+    df = ingerir([tmp_path / "saida_tidy3d.csv"])
+    ref = base.dropna(subset=["radius_nm", "height_nm"]).reset_index(drop=True)
+    assert np.allclose(df["sigma_ext_um2"].to_numpy(), ref["sigma_ext_um2"].to_numpy())
+    v = verificar(df)
+    assert (v["dif_relativa"] < 1e-9).all()

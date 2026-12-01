@@ -1,0 +1,318 @@
+"""Simulações FDTD no Tidy3D: preparar, enviar, acompanhar e baixar campanhas a partir de uma lista de tarefas.
+
+A configuração reproduz a do notebook ``Mestrado_Varredura`` (05/06/2026), que gerou a base atual:
+ouro Rakić Lorentz–Drude 1998 sobre SiO₂ Palik (sem perdas), domínio 750 nm + PML 150 nm, 400 nm acima e 250 nm de
+substrato, fonte TFSF gaussiana em −z com polarização x, caixas fixas de fonte e monitores, malha 5 nm em x/y e
+automática em z (≥ 25 passos/λ), run_time = 20/Δf e shutoff 1e-7. Os sinais são diferenças de fluxo entre a simulação
+completa e o background (mesma convenção de ``ingestao.py``).
+
+Fluxo (comando ``nanossensor simular``):
+    verificar-acesso → preparar → enviar → status → baixar  (e reenviar, para tarefas com erro)
+
+A chave da API nunca é gravada pelo projeto: ela vem da variável de ambiente ``SIMCLOUD_APIKEY``, de um arquivo
+``.env`` na raiz do projeto (fora do git) ou da configuração do próprio Tidy3D (``tidy3d configure``).
+"""
+from __future__ import annotations
+
+import os
+import shutil
+from copy import deepcopy
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+NM = 1e-3  # Tidy3D usa micrômetros
+
+ESPEC_BASE = {
+    "particula": {"material": "Au", "variante": "RakicLorentzDrude1998"},
+    "substrato": {"material": "SiO2", "variante": "Palik_Lossless"},
+    "dominio_nm": {"w": 750, "t_pml": 150, "h_ar": 400, "h_subs": 250},
+    "espectro": {"lambda_min_nm": 400, "lambda_max_nm": 1200},
+    "fonte": {"tfsf_centro_nm": [0, 0, 175], "tfsf_tamanho_nm": [600, 600, 650], "direcao": "-", "pol_angle": 0.0},
+    "monitores": {"scat_centro_nm": [0, 0, 175], "scat_tamanho_nm": [700, 700, 750],
+                  "abs_centro_nm": [0, 0, 150], "abs_tamanho_nm": [450, 450, 500],
+                  "refl_z_nm": 330, "tran_z_nm": -200},
+    "malha": {"dl_xy_nm": 5, "min_passos_z": 25},
+    "execucao": {"fator_run_time": 20, "shutoff": 1e-7},
+}
+MONITORES_FLUXO = {"scat": "scat_box", "abs": "abs_box", "refl": "refl_flux", "tran": "tran_flux"}
+COLUNAS_MANIFESTO = ["tarefa", "tipo", "estudo", "family", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm",
+                     "fator_dominio", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
+                     "arquivo_resultado", "atualizado_em"]
+STATUS_FINAIS_OK = {"success"}
+STATUS_ERRO = {"error", "diverged", "deleted", "aborted"}
+
+
+# ------------------------------------------------------------------ chave da API
+def carregar_chave(raiz: Path | None = None) -> bool:
+    """Coloca SIMCLOUD_APIKEY no ambiente a partir de um arquivo .env (se ainda não estiver). Não imprime a chave."""
+    if os.environ.get("SIMCLOUD_APIKEY"):
+        return True
+    env = Path(raiz or Path.cwd()) / ".env"
+    if env.exists():
+        for linha in env.read_text(encoding="utf-8").splitlines():
+            linha = linha.strip()
+            if linha.startswith("SIMCLOUD_APIKEY") and "=" in linha:
+                os.environ["SIMCLOUD_APIKEY"] = linha.split("=", 1)[1].strip().strip('"').strip("'")
+                return True
+    return False  # pode ainda estar na configuração do próprio Tidy3D (~/.tidy3d)
+
+
+# ------------------------------------------------------------------ montagem
+def _td():
+    try:
+        import tidy3d as td
+    except ImportError as e:
+        raise ImportError('Instale o Tidy3D: pip install -e ".[simulacao]"  (tidy3d==2.11.1)') from e
+    return td
+
+
+def montar_simulacao(radius_nm, height_nm, n_top, n_freqs=200, completa=True, malha_xy_nm=5.0, fator_dominio=1.0,
+                     espec: dict | None = None):
+    """Simulação Tidy3D de um nanocilindro de ouro sobre SiO₂ (ou só o background, se completa=False)."""
+    td = _td()
+    from tidy3d import material_library as ml
+    e = deepcopy(espec or ESPEC_BASE)
+    d = e["dominio_nm"]
+    w, t_pml = d["w"] * fator_dominio * NM, d["t_pml"] * NM
+    h_ar, h_subs = d["h_ar"] * fator_dominio * NM, d["h_subs"] * fator_dominio * NM
+    freqs = np.linspace(td.C_0 / (e["espectro"]["lambda_max_nm"] * NM), td.C_0 / (e["espectro"]["lambda_min_nm"] * NM), int(n_freqs))
+    f0, fwidth = 0.5 * (freqs[0] + freqs[-1]), freqs[-1] - freqs[0]
+    substrato = td.Structure(geometry=td.Box(center=(0, 0, -(h_subs + t_pml) / 2), size=(td.inf, td.inf, h_subs + t_pml)),
+                             medium=ml[e["substrato"]["material"]][e["substrato"]["variante"]])
+    estruturas = [substrato]
+    if completa:
+        r, h = float(radius_nm) * NM, float(height_nm) * NM
+        estruturas.append(td.Structure(geometry=td.Cylinder(center=(0, 0, h / 2), radius=r, length=h, axis=2),
+                                       medium=ml[e["particula"]["material"]][e["particula"]["variante"]]))
+    f, m = e["fonte"], e["monitores"]
+    v = lambda xs: tuple(x * NM for x in xs)
+    fonte = td.TFSF(center=v(f["tfsf_centro_nm"]), size=v(f["tfsf_tamanho_nm"]),
+                    source_time=td.GaussianPulse(freq0=f0, fwidth=fwidth), injection_axis=2,
+                    direction=f["direcao"], pol_angle=f["pol_angle"], name="tfsf")
+    monitores = [
+        td.FluxMonitor(center=v(m["scat_centro_nm"]), size=v(m["scat_tamanho_nm"]), freqs=freqs, name="scat_box"),
+        td.FluxMonitor(center=v(m["abs_centro_nm"]), size=v(m["abs_tamanho_nm"]), freqs=freqs, name="abs_box"),
+        td.FluxMonitor(center=(0, 0, m["refl_z_nm"] * NM), size=(w, w, 0), freqs=freqs, name="refl_flux"),
+        td.FluxMonitor(center=(0, 0, m["tran_z_nm"] * NM), size=(w, w, 0), freqs=freqs, name="tran_flux"),
+    ]
+    malha = td.GridSpec(grid_x=td.UniformGrid(dl=float(malha_xy_nm) * NM), grid_y=td.UniformGrid(dl=float(malha_xy_nm) * NM),
+                        grid_z=td.AutoGrid(min_steps_per_wvl=e["malha"]["min_passos_z"]))
+    return td.Simulation(center=(0, 0, (h_ar - h_subs) / 2), size=(w + 2 * t_pml, w + 2 * t_pml, h_ar + h_subs + 2 * t_pml),
+                         medium=td.Medium(permittivity=float(n_top) ** 2), structures=estruturas, sources=[fonte],
+                         monitors=monitores, boundary_spec=td.BoundarySpec.all_sides(td.PML()), grid_spec=malha,
+                         run_time=e["execucao"]["fator_run_time"] / fwidth, shutoff=e["execucao"]["shutoff"])
+
+
+# ------------------------------------------------------------------ manifesto
+class Campanha:
+    """Pasta ``simulacoes/<nome>/`` com o manifesto (versionado) e as simulações/resultados (fora do git)."""
+
+    def __init__(self, nome: str, raiz: Path | None = None):
+        self.nome = nome
+        self.raiz = Path(raiz or Path.cwd())
+        self.pasta = self.raiz / "simulacoes" / nome
+        self.arq_manifesto = self.pasta / "manifesto.csv"
+        for sub in ("sims", "hdf5", "csv", "jobs"):
+            (self.pasta / sub).mkdir(parents=True, exist_ok=True)
+
+    def ler(self) -> pd.DataFrame:
+        if not self.arq_manifesto.exists():
+            raise FileNotFoundError(f"Campanha '{self.nome}' não preparada. Rode: nanossensor simular preparar ...")
+        return pd.read_csv(self.arq_manifesto, dtype={"task_id": str, "tarefa_background": str})
+
+    def gravar(self, m: pd.DataFrame):
+        m.to_csv(self.arq_manifesto, index=False)
+
+
+def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
+    """Para cada simulação completa, a tarefa de background com o mesmo índice, malha, domínio e nº de frequências."""
+    chave = lambda r: (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio))
+    bgs = {chave(r): r.tarefa for r in t[t["tipo"] == "background"].itertuples()}
+    return t.apply(lambda r: bgs.get(chave(r), "") if r.tipo == "completa" else "", axis=1)
+
+
+def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=True) -> pd.DataFrame:
+    """Monta e valida localmente todas as simulações da lista de tarefas (sem acessar a nuvem nem gastar créditos)."""
+    c = Campanha(nome, raiz)
+    t = pd.read_csv(tarefas_csv)
+    for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200)]:
+        if col not in t:
+            t[col] = padrao
+        t[col] = t[col].fillna(padrao)
+    t = t[t["family"].fillna("cylinder") == "cylinder"].copy()
+    t["tarefa_background"] = _parear_backgrounds(t)
+    sem_bg = t[(t["tipo"] == "completa") & (t["tarefa_background"] == "")]
+    if len(sem_bg):
+        raise ValueError(f"Simulações completas sem background correspondente: {list(sem_bg['tarefa'])}")
+    linhas = []
+    for r in t.itertuples():
+        sim = montar_simulacao(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
+                               malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio)
+        if validar:
+            sim.validate_pre_upload()
+        arq = c.pasta / "sims" / f"{r.tarefa}.json"
+        sim.to_file(str(arq))
+        linhas.append({"tarefa": r.tarefa, "tipo": r.tipo, "estudo": r.estudo, "family": "cylinder",
+                       "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top, "n_freqs": int(r.n_freqs),
+                       "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio, "tarefa_background": r.tarefa_background,
+                       "arquivo_simulacao": arq.relative_to(c.pasta).as_posix(), "task_id": "", "status": "preparada",
+                       "custo_estimado": np.nan, "arquivo_resultado": "", "atualizado_em": _agora()})
+    m = pd.DataFrame(linhas, columns=COLUNAS_MANIFESTO)
+    if c.arq_manifesto.exists():  # preserva tarefas já enviadas
+        antigo = c.ler().set_index("tarefa")
+        m = m.set_index("tarefa")
+        for col in ["task_id", "status", "custo_estimado", "arquivo_resultado"]:
+            com = antigo.index.intersection(m.index)
+            enviados = antigo.loc[com, "task_id"].fillna("").astype(str) != ""
+            m.loc[com[enviados.values], col] = antigo.loc[com[enviados.values], col]
+        m = m.reset_index()
+    c.gravar(m)
+    return m
+
+
+def _agora():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+# ------------------------------------------------------------------ nuvem
+def _web(raiz):
+    carregar_chave(raiz)
+    import tidy3d.web as web
+    return web
+
+
+def verificar_acesso(raiz: Path | None = None) -> bool:
+    web = _web(raiz)
+    try:
+        web.test()
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"Falha de acesso ao Tidy3D: {e}")
+        return False
+
+
+def enviar(nome: str, raiz: Path | None = None, max_creditos: float | None = None, confirmar=True,
+           pasta_nuvem: str | None = None) -> pd.DataFrame:
+    """Envia as tarefas preparadas, estima o custo total, pede confirmação e inicia."""
+    td = _td(); web = _web(raiz); c = Campanha(nome, raiz); m = c.ler()
+    pend = m[m["status"].isin(["preparada", "reenviar"])]
+    if pend.empty:
+        print("Nada a enviar: todas as tarefas já foram enviadas."); return m
+    jobs = {}
+    print(f"Enviando {len(pend)} tarefas para estimar o custo (ainda não inicia)...")
+    for i, r in pend.iterrows():
+        sim = td.Simulation.from_file(str(c.pasta / r.arquivo_simulacao))
+        job = web.Job(simulation=sim, task_name=f"{nome}_{r.tarefa}", folder_name=pasta_nuvem or f"nanossensor_{nome}", verbose=False)
+        m.at[i, "task_id"] = job.task_id
+        m.at[i, "custo_estimado"] = float(job.estimate_cost(verbose=False) or 0.0)
+        m.at[i, "status"] = "enviada"; m.at[i, "atualizado_em"] = _agora()
+        job.to_file(str(c.pasta / "jobs" / f"{r.tarefa}.json")); jobs[i] = job
+    c.gravar(m)
+    total = float(m.loc[list(jobs), "custo_estimado"].sum())
+    print(f"Custo estimado total: {total:.3f} FlexCredits ({len(jobs)} tarefas)")
+    if max_creditos is not None and total > max_creditos:
+        print(f"Acima do limite --max-creditos {max_creditos}. Nada foi iniciado (as tarefas ficam enviadas, sem rodar)."); return m
+    if confirmar and input("Iniciar as simulações? [s/N] ").strip().lower() not in ("s", "sim", "y"):
+        print("Cancelado. Nada foi iniciado. Para iniciar depois: nanossensor simular enviar --campanha", nome); return m
+    for i, job in jobs.items():
+        job.start(); m.at[i, "status"] = "iniciada"; m.at[i, "atualizado_em"] = _agora()
+    c.gravar(m)
+    print("Simulações iniciadas na nuvem. Acompanhe com: nanossensor simular status --campanha", nome)
+    return m
+
+
+def iniciar_enviadas(nome: str, raiz: Path | None = None) -> pd.DataFrame:
+    """Inicia tarefas que foram enviadas mas não iniciadas (por exemplo, após cancelar a confirmação)."""
+    web = _web(raiz); c = Campanha(nome, raiz); m = c.ler()
+    for i, r in m[m["status"] == "enviada"].iterrows():
+        web.Job.from_file(str(c.pasta / "jobs" / f"{r.tarefa}.json")).start()
+        m.at[i, "status"] = "iniciada"; m.at[i, "atualizado_em"] = _agora()
+    c.gravar(m); return m
+
+
+def status(nome: str, raiz: Path | None = None) -> pd.DataFrame:
+    """Consulta o estado de cada tarefa na nuvem e atualiza o manifesto."""
+    web = _web(raiz); c = Campanha(nome, raiz); m = c.ler()
+    for i, r in m.iterrows():
+        if not isinstance(r.task_id, str) or not r.task_id or r.status in ("baixada", "processada"):
+            continue
+        try:
+            st = str(web.get_info(r.task_id, verbose=False).status).lower()
+        except Exception as e:  # noqa: BLE001
+            st = f"consulta_falhou: {e}"
+        m.at[i, "status"] = st; m.at[i, "atualizado_em"] = _agora()
+    c.gravar(m)
+    print(m["status"].value_counts().to_string())
+    return m
+
+
+def reenviar(nome: str, raiz: Path | None = None) -> pd.DataFrame:
+    """Marca tarefas com erro para reenvio (o próximo 'enviar' as manda de novo)."""
+    c = Campanha(nome, raiz); m = c.ler()
+    erro = m["status"].astype(str).str.lower().isin(STATUS_ERRO) | m["status"].astype(str).str.startswith("consulta_falhou")
+    m.loc[erro, ["task_id", "status"]] = ["", "reenviar"]
+    c.gravar(m); print(f"{int(erro.sum())} tarefas marcadas para reenvio."); return m
+
+
+# ------------------------------------------------------------------ volta
+def extrair_fluxos(dados_sim) -> pd.DataFrame:
+    """λ (nm, crescente) e os quatro fluxos de uma SimulationData (mesma leitura do notebook de varredura)."""
+    f = np.asarray(dados_sim["scat_box"].flux.coords["f"].values, float)
+    lam = 1e3 * (299792458e6 / f)  # C_0 = 299792458e6 µm/s (unidade do Tidy3D): λ[µm] = C_0/f; ×1e3 → nm
+    df = pd.DataFrame({"lambda_nm": lam})
+    for k, mon in MONITORES_FLUXO.items():
+        df[k] = np.squeeze(np.real(dados_sim[mon].flux.values))
+    return df.sort_values("lambda_nm").reset_index(drop=True)
+
+
+def _resultado(web, c: Campanha, r) -> Path:
+    arq = c.pasta / "hdf5" / f"{r.tarefa}.hdf5"
+    if not arq.exists():
+        web.load(r.task_id, path=str(arq), verbose=False)
+    return arq
+
+
+def baixar(nome: str, raiz: Path | None = None, saida_base: Path | None = None, copiar_para: Path | None = None) -> pd.DataFrame | None:
+    """Baixa os resultados concluídos, extrai os fluxos (completa − background) e monta a base longa da campanha."""
+    td = _td(); web = _web(raiz); c = Campanha(nome, raiz)
+    status(nome, raiz); m = c.ler()
+    ok = m["status"].astype(str).str.lower().isin(STATUS_FINAIS_OK | {"baixada", "processada"})
+    fluxos_bg = {}
+    for i, r in m[ok].iterrows():
+        arq = _resultado(web, c, r); m.at[i, "arquivo_resultado"] = arq.relative_to(c.pasta).as_posix()
+        if r.tipo == "background":
+            fluxos_bg[r.tarefa] = extrair_fluxos(td.SimulationData.from_file(str(arq)))
+        if m.at[i, "status"] not in ("processada",):
+            m.at[i, "status"] = "baixada"
+    feitos = 0
+    for i, r in m[ok & (m["tipo"] == "completa")].iterrows():
+        bg = fluxos_bg.get(r.tarefa_background)
+        if bg is None:
+            continue  # background ainda não concluído
+        full = extrair_fluxos(td.SimulationData.from_file(str(c.pasta / m.at[i, "arquivo_resultado"])))
+        if not np.allclose(full["lambda_nm"], bg["lambda_nm"]):
+            raise ValueError(f"{r.tarefa}: grades espectrais diferentes entre completa e background")
+        out = pd.DataFrame({"family": "cylinder", "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top,
+                            "lambda_nm": full["lambda_nm"], "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio,
+                            "estudo": r.estudo, "tarefa": r.tarefa})
+        for k in MONITORES_FLUXO:
+            out[f"raw_{k}_full"] = full[k].to_numpy(); out[f"raw_{k}_bg"] = bg[k].to_numpy()
+        out.to_csv(c.pasta / "csv" / f"{r.tarefa}.csv", index=False)
+        m.at[i, "status"] = "processada"; m.at[i, "atualizado_em"] = _agora(); feitos += 1
+    c.gravar(m)
+    csvs = sorted((c.pasta / "csv").glob("*.csv"))
+    print(f"{feitos} simulações processadas nesta execução; {len(csvs)} no total.")
+    if not csvs:
+        return None
+    from .ingestao import ingerir
+    base = ingerir(csvs, env_label=nome)
+    destino = Path(saida_base or (c.raiz / "dados" / f"dataset_long_{nome}.csv"))
+    destino.parent.mkdir(parents=True, exist_ok=True); base.to_csv(destino, index=False)
+    print(f"Base longa: {destino} ({base['sim_id'].nunique()} simulações)")
+    if copiar_para:
+        Path(copiar_para).mkdir(parents=True, exist_ok=True); shutil.copy2(destino, Path(copiar_para) / destino.name)
+        print(f"Cópia em {Path(copiar_para) / destino.name}")
+    return base

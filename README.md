@@ -38,7 +38,14 @@ nanossensor rodar --config config/completo.yaml --rodada completo_v1   # execuç
 - **Retomar** uma rodada interrompida: rode de novo com o mesmo `--rodada`; seções concluídas são carregadas, não recalculadas.
 - Recalcular seções já feitas: `--refazer`
 
-### 5. Onde ficam os resultados
+### 5. Versionar uma rodada no git
+```bash
+nanossensor publicar --config config/completo.yaml --rodada completo_v1   # copia para docs/resultados/completo_v1
+git add docs/resultados/completo_v1 && git commit -m "resultados: completo_v1" && git push
+```
+Só tabelas, figuras, relatório e registros são copiados (alguns MB). A pasta `resultados/` da raiz continua fora do git.
+
+### 6. Onde ficam os resultados
 `resultados/<rodada>/`
 - `tabelas/` — um CSV por seção, `7_1_tabela_mestra.csv`, tabelas LaTeX (`*.tex`) e `7_3_hipoteses.csv`
 - `figuras/` — PNG em português
@@ -53,6 +60,24 @@ nanossensor viabilidade --erro 0.0013 0.0007 --temperatura 20     # erro em índ
 nanossensor viabilidade --rodada resultados/<rodada>               # usa os melhores erros de uma rodada
 ```
 Novas campanhas (por exemplo, a faixa 1,36–1,46 dos combustíveis) usam um YAML próprio: veja `config/combustivel_piloto.yaml`.
+
+**Simulações no Tidy3D** (veja `docs/SIMULACAO.md`; a chave da API fica num `.env` local, fora do git):
+```bash
+pip install -e ".[simulacao]"
+nanossensor simular verificar-acesso
+nanossensor simular preparar --tarefas docs/piloto/piloto_tarefas.csv --campanha piloto
+nanossensor simular enviar --campanha piloto        # custo estimado + confirmação
+nanossensor simular status --campanha piloto
+nanossensor simular baixar --campanha piloto        # gera dados/dataset_long_piloto.csv
+```
+
+**Piloto (Sprint 2):**
+```bash
+nanossensor planejar-piloto --config config/completo.yaml               # escolhe geometrias e gera docs/piloto/
+nanossensor ingerir --verificar --entrada dados/dataset_long_air.csv    # confere a convenção de sinais na base atual
+nanossensor ingerir --entrada <saídas do Tidy3D> --saida dados/dataset_long_combustivel_piloto.csv
+nanossensor analisar-piloto --base dados/dataset_long_combustivel_piloto.csv   # decisão em docs/piloto/analise/
+```
 
 ## Documentação
 Relatório técnico, apresentações, referências (bib, fichamentos, PDFs de acesso aberto) e resumos de rodadas ficam em `docs/`.

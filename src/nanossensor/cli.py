@@ -7,6 +7,7 @@ Exemplos:
     nanossensor rodar --config config/rapido.yaml
     nanossensor rodar --config config/completo.yaml --secoes 3.2 4.3 --rodada completo_tese
     nanossensor base-sintetica --saida dados/teste/dataset_long_air.csv
+    nanossensor publicar --config config/completo.yaml --rodada completo_v1
     nanossensor viabilidade --erro 0.0013 0.0007 --temperatura 20
     nanossensor viabilidade --rodada resultados/completo_v1
 """
@@ -35,6 +36,30 @@ def main(argv=None):
     p.add_argument("--secoes", nargs="*", help="ex.: 3.2 4.3 4.7 (padrão: as do YAML)")
     p.add_argument("--rodada", help="nome da pasta da rodada; reutilize para retomar uma execução")
     p.add_argument("--refazer", action="store_true", help="recalcula seções já concluídas na rodada")
+    p = sub.add_parser("planejar-piloto", help="escolhe 3 geometrias e gera as simulações do piloto de combustíveis")
+    p.add_argument("--config", required=True, help="configuração da base atual (ex.: config/completo.yaml)")
+    p.add_argument("--saida", default="docs/piloto")
+    p.add_argument("--n-freqs", type=int, default=200)
+    p = sub.add_parser("ingerir", help="converte saídas do Tidy3D em base longa (ou verifica a convenção de sinais)")
+    p.add_argument("--entrada", nargs="+", required=True, help="CSVs ou pastas com CSVs")
+    p.add_argument("--saida", help="arquivo da base longa a gravar")
+    p.add_argument("--env-label", default="combustivel")
+    p.add_argument("--verificar", action="store_true", help="recalcula os sinais dos fluxos brutos e compara")
+    p = sub.add_parser("analisar-piloto", help="seção 8.1: viabilidade na faixa dos combustíveis e decisão")
+    p.add_argument("--base", required=True, help="base longa do piloto")
+    p.add_argument("--referencia", default="docs/resultados/completo_v1", help="rodada da faixa do ar (para comparar S)")
+    p.add_argument("--saida", default="docs/piloto/analise")
+    p = sub.add_parser("simular", help="simulações Tidy3D: verificar-acesso, preparar, enviar, iniciar, status, baixar, reenviar")
+    p.add_argument("acao", choices=["verificar-acesso", "preparar", "enviar", "iniciar", "status", "baixar", "reenviar"])
+    p.add_argument("--campanha", help="nome da campanha (pasta simulacoes/<campanha>)")
+    p.add_argument("--tarefas", help="CSV de tarefas (para 'preparar'), ex.: docs/piloto/piloto_tarefas.csv")
+    p.add_argument("--max-creditos", type=float, help="não inicia se o custo estimado passar deste valor")
+    p.add_argument("--sim", action="store_true", help="inicia sem pedir confirmação (use com --max-creditos)")
+    p.add_argument("--saida-base", help="arquivo da base longa gerada por 'baixar' (padrão: dados/dataset_long_<campanha>.csv)")
+    p.add_argument("--copiar-para", help="pasta para copiar a base gerada (ex.: a pasta do Google Drive para computador)")
+    p = sub.add_parser("publicar", help="copia uma rodada para docs/resultados/<rodada> (para versionar no git)")
+    p.add_argument("--config", required=True)
+    p.add_argument("--rodada", required=True)
     p = sub.add_parser("viabilidade", help="converte o erro do inverso (RIU) em erro de concentração de etanol (pp)")
     p.add_argument("--erro", type=float, nargs="*", default=[], help="erros em RIU (ex.: 0.0013 0.0007)")
     p.add_argument("--rodada", help="pasta de uma rodada (lê tabelas/7_1_tabela_mestra.csv)")
@@ -46,6 +71,79 @@ def main(argv=None):
 
     if a.cmd == "secoes":
         for s in SECOES: print(f"{s:>5}  {DESCRICAO_SECOES[s]}")
+        return 0
+    if a.cmd == "ingerir":
+        import pandas as pd
+        from .ingestao import ingerir, verificar
+        if a.verificar:
+            df = pd.concat([pd.read_csv(e) for e in a.entrada], ignore_index=True)
+            tab = verificar(df); print(tab.to_string(index=False))
+            ok = (tab["dif_relativa"] < 1e-6).all()
+            print("\nConvenção de sinais CONFERE com a base." if ok else
+                  "\nATENÇÃO: os sinais armazenados NÃO são a diferença simples dos fluxos (há normalização ou outra convenção).")
+            return 0 if ok else 1
+        df = ingerir([Path(e) for e in a.entrada], env_label=a.env_label)
+        print(f"{df['sim_id'].nunique()} simulações, {df['lambda_nm'].nunique()} λ, índices {sorted(df['n_top'].unique())}")
+        if a.saida:
+            Path(a.saida).parent.mkdir(parents=True, exist_ok=True); df.to_csv(a.saida, index=False); print(f"Gravado em {a.saida}")
+        return 0
+    if a.cmd == "analisar-piloto":
+        import pandas as pd
+        from .piloto import analisar
+        ref = Path(a.referencia) / "tabelas" / "2_3_linearidade_pico_ext.csv"
+        ref_ar = None
+        if ref.exists():
+            inv = pd.read_csv(Path(a.referencia) / "tabelas" / "1_3_inventario_geometrias.csv")
+            ref_ar = pd.read_csv(ref).merge(inv[["geometry_id", "radius_nm", "height_nm"]], on="geometry_id")
+        res = analisar(pd.read_csv(a.base), Path(a.saida), ref_ar)
+        cols = [c for c in ["geometry_id", "S_nm_RIU", "S_relativa_ao_ar", "R2", "FWHM_nm", "troca_modo",
+                            "resolucao_pp_dl_0.5nm", "erro_indice_fora_da_grade", "aprovada"] if c in res["decisao"]]
+        print(res["decisao"][cols].round(4).to_string(index=False))
+        print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
+        return 0
+    if a.cmd == "simular":
+        from . import simulacao as sm
+        raiz = Path.cwd()
+        if a.acao == "verificar-acesso":
+            achou_env = sm.carregar_chave(raiz)
+            print("Chave carregada de", "SIMCLOUD_APIKEY/.env" if achou_env else "configuração do Tidy3D (~/.tidy3d), se existir")
+            ok = sm.verificar_acesso(raiz); print("Acesso ao Tidy3D OK." if ok else "Sem acesso: veja docs/SIMULACAO.md"); return 0 if ok else 1
+        if not a.campanha:
+            print("Informe --campanha."); return 1
+        if a.acao == "preparar":
+            if not a.tarefas:
+                print("Informe --tarefas."); return 1
+            m = sm.preparar(Path(a.tarefas), a.campanha, raiz)
+            print(m["tipo"].value_counts().to_string()); print(f"Simulações montadas e validadas em simulacoes/{a.campanha}/ (nada foi enviado).")
+        elif a.acao == "enviar":
+            sm.enviar(a.campanha, raiz, max_creditos=a.max_creditos, confirmar=not a.sim)
+        elif a.acao == "iniciar":
+            sm.iniciar_enviadas(a.campanha, raiz); print("Tarefas enviadas foram iniciadas.")
+        elif a.acao == "status":
+            sm.status(a.campanha, raiz)
+        elif a.acao == "baixar":
+            sm.baixar(a.campanha, raiz, Path(a.saida_base) if a.saida_base else None, Path(a.copiar_para) if a.copiar_para else None)
+        elif a.acao == "reenviar":
+            sm.reenviar(a.campanha, raiz)
+        return 0
+    if a.cmd == "publicar":
+        import shutil
+        cfg = carregar_config(a.config)
+        origem = Path(cfg["saida"]) / a.rodada
+        if not (origem / "tabelas").exists():
+            print(f"Rodada não encontrada em {origem}"); return 1
+        destino = Path(cfg["raiz"]) / "docs" / "resultados" / a.rodada
+        destino.mkdir(parents=True, exist_ok=True)
+        for nome in ["configuracao.json", "registro_execucao.json", "relatorio_rodada.md"]:
+            if (origem / nome).exists():
+                shutil.copy2(origem / nome, destino / nome)
+        for pasta in ["tabelas", "figuras"]:
+            if (origem / pasta).exists():
+                shutil.copytree(origem / pasta, destino / pasta, dirs_exist_ok=True)
+        tam = sum(f.stat().st_size for f in destino.rglob("*") if f.is_file()) / 1e6
+        print(f"Publicado em {destino} ({tam:.1f} MB). Agora:\n"
+              f"  git add {destino.relative_to(Path(cfg['raiz'])).as_posix()}\n"
+              f'  git commit -m "resultados: {a.rodada}"\n  git push')
         return 0
     if a.cmd == "viabilidade":
         import pandas as pd
@@ -72,6 +170,15 @@ def main(argv=None):
     if a.cmd == "baixar-dados":
         from .drive import baixar_base
         baixar_base(cfg); return 0
+    if a.cmd == "planejar-piloto":
+        import pandas as pd
+        from .drive import localizar_base
+        from .piloto import planejar
+        res = planejar(pd.read_csv(localizar_base(cfg)), Path(a.saida), n_freqs=a.n_freqs)
+        print(res["escolhidas"][["papel", "radius_nm", "height_nm", "S_ext_nm_RIU", "R2_ext", "FWHM_ext_nm"]].round(3).to_string(index=False))
+        print(f"\n{(res['piloto']['tipo'] == 'completa').sum()} simulações completas + {(res['piloto']['tipo'] == 'background').sum()} backgrounds no piloto; "
+              f"{len(res['verificacao'])} tarefas de verificação. Arquivos em {a.saida}/ (veja PROTOCOLO_PILOTO.md)")
+        return 0
     if a.cmd == "verificar":
         from .drive import localizar_base
         base = localizar_base(cfg)

@@ -26,6 +26,13 @@ description: Aplicação do projeto de nanossensores ao controle de qualidade de
 * `config/combustivel_piloto.yaml` (`campanha: combustivel_piloto`): 3 geometrias × índices 1,36–1,46 (+1,41 fora da grade, +1,10 como ponte).
 * Critério para seguir: sensibilidade comparável à faixa atual, sem troca de modo, resolução estimada < 1,5 pp.
 
+## Sprint 2: piloto (fluxo)
+1. `nanossensor planejar-piloto --config config/completo.yaml` → `docs/piloto/` (geometrias, `piloto_tarefas.csv`, `verificacao_tarefas.csv`, `PROTOCOLO_PILOTO.md`).
+2. Simular no Tidy3D (mesma configuração da base, 200 frequências, meio não dispersivo).
+3. `nanossensor ingerir --verificar --entrada dados/dataset_long_air.csv` (confere a convenção de sinais) e
+   `nanossensor ingerir --entrada <saídas> --saida dados/dataset_long_combustivel_piloto.csv`.
+4. `nanossensor analisar-piloto --base dados/dataset_long_combustivel_piloto.csv` → `docs/piloto/analise/DECISAO_PILOTO.md`.
+
 ## Comandos
 * `nanossensor viabilidade --erro 0.0013 --temperatura 20`
 * `nanossensor viabilidade --rodada resultados/<rodada>` (grava `tabelas/8_0_viabilidade_combustivel.csv`)
