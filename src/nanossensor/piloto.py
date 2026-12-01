@@ -186,8 +186,32 @@ raw_refl_full, raw_refl_bg, raw_tran_full, raw_tran_bg` — ou já os cinco sina
 """
 
 
-def planejar(df_base: pd.DataFrame, saida: Path, n_freqs=200) -> dict:
-    """Gera candidatos, escolha das geometrias, tarefas do piloto e da verificação e o protocolo."""
+def escolher_manual(cand: pd.DataFrame, geometrias: list[tuple[float, float]], sinal="ext") -> pd.DataFrame:
+    """Usa as geometrias (raio, altura) indicadas pelo autor, na ordem dada, com as métricas da base."""
+    linhas = []
+    for r, h in geometrias:
+        m = cand[np.isclose(cand["radius_nm"], r) & np.isclose(cand["height_nm"], h)]
+        if m.empty:
+            raise ValueError(f"Geometria r={r:g}, h={h:g} nm não está entre as geometrias completas da base.")
+        linhas.append(m.iloc[0])
+    esc = pd.DataFrame(linhas)
+    if not esc[f"troca_modo_{sinal}"].eq(False).all() or (esc[f"R2_{sinal}"] < CRITERIOS["R2_min"]).any():
+        print("Aviso: alguma geometria escolhida tem troca de modo ou R² abaixo do critério na faixa do ar.")
+    esc.insert(0, "papel", [f"manual_r{r:g}_h{h:g}" for r, h in geometrias])
+    return esc
+
+
+def ler_geometrias(textos: list[str]) -> list[tuple[float, float]]:
+    """Converte ['140x130', '60x170'] em [(140, 130), (60, 170)] (raio x altura, em nm)."""
+    out = []
+    for t in textos:
+        r, h = t.lower().replace("×", "x").split("x")
+        out.append((float(r), float(h)))
+    return out
+
+
+def planejar(df_base: pd.DataFrame, saida: Path, n_freqs=200, geometrias: list[tuple[float, float]] | None = None) -> dict:
+    """Gera candidatos, escolha das geometrias (automática ou manual), tarefas do piloto e da verificação e o protocolo."""
     saida = Path(saida); saida.mkdir(parents=True, exist_ok=True)
     df = _preparar(df_base)
     niv = df.groupby("geometry_id")["n_top"].nunique(); n_max = niv.max()
@@ -195,7 +219,7 @@ def planejar(df_base: pd.DataFrame, saida: Path, n_freqs=200) -> dict:
     df = df[df["geometry_id"].isin(completas) & df["radius_nm"].notna() & df["height_nm"].notna()]
     ms = metricas_por_simulacao(df, sinais=["sigma_ext_um2"])
     cand = metricas_por_geometria(ms, "ext").sort_values("S_ext_nm_RIU", ascending=False)
-    esc = escolher_geometrias(cand)
+    esc = escolher_manual(cand, geometrias) if geometrias else escolher_geometrias(cand)
     tp = tarefas_piloto(esc, n_freqs); tv = tarefas_verificacao(esc.iloc[1], n_freqs)
     cand.to_csv(saida / "candidatos.csv", index=False); esc.to_csv(saida / "geometrias_escolhidas.csv", index=False)
     tp.to_csv(saida / "piloto_tarefas.csv", index=False); tv.to_csv(saida / "verificacao_tarefas.csv", index=False)
