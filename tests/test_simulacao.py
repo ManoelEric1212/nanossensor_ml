@@ -81,3 +81,48 @@ def test_preparar_recusa_tarefa_enviada_com_outra_geometria(tmp_path):
     tarefas(100).to_csv(tmp_path / "b.csv", index=False)
     with pytest.raises(ValueError, match="outra condição"):
         sm.preparar(tmp_path / "b.csv", "c", raiz=tmp_path)
+
+
+class _JobFalso:
+    """Simula web.Job sem nuvem: registra uploads e inícios num dicionário compartilhado."""
+    registro = {"enviados": [], "iniciados": [], "falhar_em": None}
+
+    def __init__(self, simulation=None, task_name="", folder_name="", verbose=False):
+        if _JobFalso.registro["falhar_em"] == task_name:
+            raise KeyboardInterrupt("interrompido")
+        self.task_name = task_name; self.task_id = f"fdve-{task_name}"; _JobFalso.registro["enviados"].append(task_name)
+
+    def estimate_cost(self, verbose=False):
+        return 0.025
+
+    def to_file(self, path):
+        open(path, "w").write(self.task_name)
+
+    @classmethod
+    def from_file(cls, path):
+        j = cls.__new__(cls); j.task_name = open(path).read(); return j
+
+    def start(self):
+        _JobFalso.registro["iniciados"].append(self.task_name)
+
+
+def test_enviar_retoma_apos_interrupcao(tmp_path, monkeypatch):
+    import types
+    t = pd.DataFrame([{"tarefa": f"P{k}", "tipo": "completa", "family": "cylinder", "radius_nm": 80, "height_nm": 120,
+                       "n_top": 1.40, "n_freqs": 30} for k in range(1, 4)]
+                     + [{"tarefa": "P9", "tipo": "background", "family": "cylinder", "radius_nm": np.nan, "height_nm": np.nan,
+                         "n_top": 1.40, "n_freqs": 30}])
+    t.to_csv(tmp_path / "t.csv", index=False)
+    sm.preparar(tmp_path / "t.csv", "c", raiz=tmp_path)
+    monkeypatch.setattr(sm, "_web", lambda raiz: types.SimpleNamespace(Job=_JobFalso))
+    _JobFalso.registro.update(enviados=[], iniciados=[], falhar_em="c_P3")
+    with pytest.raises(KeyboardInterrupt):
+        sm.enviar("c", raiz=tmp_path, confirmar=False)
+    m = sm.Campanha("c", tmp_path).ler()
+    assert (m["status"] == "enviada").sum() == 2 and (m["status"] == "preparada").sum() == 2   # IDs das 2 primeiras preservados
+    _JobFalso.registro["falhar_em"] = None
+    sm.enviar("c", raiz=tmp_path, confirmar=False)
+    m = sm.Campanha("c", tmp_path).ler()
+    assert (m["status"] == "iniciada").all()
+    assert sorted(_JobFalso.registro["enviados"]) == ["c_P1", "c_P2", "c_P3", "c_P9"]   # nada reenviado
+    assert len(_JobFalso.registro["iniciados"]) == 4
