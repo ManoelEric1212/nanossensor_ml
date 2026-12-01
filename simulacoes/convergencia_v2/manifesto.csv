@@ -1,0 +1,15 @@
+tarefa,tipo,estudo,family,radius_nm,height_nm,n_top,n_freqs,malha_xy_nm,fator_dominio,fator_run_time,versao_config,dl_particula_nm,margem_pml_nm,tarefa_background,arquivo_simulacao,task_id,status,custo_estimado,arquivo_resultado,atualizado_em
+K001,completa,malha,cylinder,60,170,1.45,200,5,1.0,20,v2,3,200,K002,sims/K001.json,fdve-df90cbef-178f-40ee-a043-cb73e4c29e68,processada,0.025,hdf5/K001.hdf5,2026-12-01T01:47:56
+K002,background,malha,cylinder,60,170,1.45,200,5,1.0,20,v2,3,200,,sims/K002.json,fdve-0c556c4c-d5fb-41f1-a450-14d86ae7cce8,baixada,0.025,hdf5/K002.hdf5,2026-12-01T01:47:18
+K003,completa,malha,cylinder,60,170,1.45,200,5,1.0,20,v2,2,200,K004,sims/K003.json,fdve-8907250a-4b0c-4a79-a9c6-0faedd594e15,processada,0.027023933153913385,hdf5/K003.hdf5,2026-12-01T01:47:56
+K004,background,malha,cylinder,60,170,1.45,200,5,1.0,20,v2,2,200,,sims/K004.json,fdve-be70f017-8909-49ad-9a89-b3689e7235bb,baixada,0.025,hdf5/K004.hdf5,2026-12-01T01:47:19
+K005,completa,malha_referencia,cylinder,60,170,1.45,200,5,1.0,20,v2,1,200,K006,sims/K005.json,fdve-7e7e2752-4f04-4da6-a7d0-5c1df4fd5339,processada,0.2206278622892476,hdf5/K005.hdf5,2026-12-01T01:47:56
+K006,background,malha_referencia,cylinder,60,170,1.45,200,5,1.0,20,v2,1,200,,sims/K006.json,fdve-f383944c-1cd6-44af-b975-722557aedcf6,baixada,0.1526936485709501,hdf5/K006.hdf5,2026-12-01T01:47:20
+K007,completa,margem,cylinder,60,170,1.45,200,5,1.0,20,v2,2,400,K008,sims/K007.json,fdve-a95ecfa9-0ac1-4430-bf4f-05b2835fedbe,processada,0.03802784123311017,hdf5/K007.hdf5,2026-12-01T01:47:56
+K008,background,margem,cylinder,60,170,1.45,200,5,1.0,20,v2,2,400,,sims/K008.json,fdve-a00f4b5c-e3ae-4110-93c3-0bea7ee35dfd,baixada,0.033769627706742716,hdf5/K008.hdf5,2026-12-01T01:47:21
+K009,completa,malha_particula_maior,cylinder,110,160,1.45,200,5,1.0,20,v2,3,200,K010,sims/K009.json,fdve-e58f1f6e-4dcd-44a4-9ad6-09c95241f396,processada,0.025,hdf5/K009.hdf5,2026-12-01T01:47:56
+K010,background,malha_particula_maior,cylinder,110,160,1.45,200,5,1.0,20,v2,3,200,,sims/K010.json,fdve-0ef92057-24e2-4a1c-b435-793c192da81e,baixada,0.025,hdf5/K010.hdf5,2026-12-01T01:47:23
+K011,completa,malha_particula_maior,cylinder,110,160,1.45,200,5,1.0,20,v2,2,200,K012,sims/K011.json,fdve-018b6e16-bc02-4347-b6db-74dd89598ef8,processada,0.052456006039364046,hdf5/K011.hdf5,2026-12-01T01:47:56
+K012,background,malha_particula_maior,cylinder,110,160,1.45,200,5,1.0,20,v2,2,200,,sims/K012.json,fdve-9529e044-2150-4ac0-b4c9-5ed52885df80,baixada,0.03897905138449273,hdf5/K012.hdf5,2026-12-01T01:47:24
+K013,completa,ponte_base_ar,cylinder,60,170,1.1,200,5,1.0,20,v2,2,200,K014,sims/K013.json,fdve-1f2e68e1-154f-4dbf-b0d9-160e0034f19f,processada,0.02656826617158284,hdf5/K013.hdf5,2026-12-01T01:47:56
+K014,background,ponte_base_ar,cylinder,60,170,1.1,200,5,1.0,20,v2,2,200,,sims/K014.json,fdve-a873446d-03ac-4f32-9ee2-6831b4072661,baixada,0.025,hdf5/K014.hdf5,2026-12-01T01:47:25
