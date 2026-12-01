@@ -1,0 +1,252 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\IfFileExists{brazil.ldf}{\usepackage[brazil]{babel}}{\usepackage{babel}\babelprovide[import,main]{brazilian}}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,caption,fancyhdr,titlesec,enumitem,float}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figs/}}
+\definecolor{revista}{HTML}{1B5E3B}
+\titleformat{\section}{\normalsize\bfseries\color{revista}}{\thesection.}{0.5em}{\MakeUppercase}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.7em}{0.3em}
+\captionsetup{font=footnotesize,labelfont=bf,labelsep=period,justification=justified}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.2em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray}M.\ E.\ N.\ de Oliveira et al.\ --- FDTD e aprendizado de máquina para nanossensores plasmônicos}
+\fancyhead[R]{\footnotesize\color{gray}Relatório técnico, dez.\ 2026}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}\setcounter{dbltopnumber}{2}
+\newcommand{\ntop}{n_{\mathrm{top}}}
+\newcommand{\R}{R^2}
+
+\begin{document}
+{\footnotesize\color{revista}\textbf{RELATÓRIO TÉCNICO}\hfill PPGEEC -- Universidade Federal do Ceará, Campus de Sobral}\\[-0.4em]
+{\color{revista}\rule{\textwidth}{1.2pt}}\\[0.6em]
+{\LARGE\bfseries Simulações FDTD e aprendizado de máquina para estimar o índice de refração em nanossensores plasmônicos de ouro: validação do método e aplicação à concentração de etanol em gasolina\par}
+\vspace{0.8em}
+{\large Manoel Eric Nascimento de Oliveira$^{a}$, Carlos Alexandre Rolim Fernandes$^{a}$, Glendo de Freitas Guimarães$^{a}$\par}
+\vspace{0.3em}
+{\footnotesize $^{a}$Programa de Pós-Graduação em Engenharia Elétrica e de Computação (PPGEEC), Universidade Federal do Ceará, Campus de Sobral, Brasil\par}
+\vspace{0.9em}
+\noindent\colorbox{revista!8}{\parbox{\dimexpr\textwidth-2\fboxsep}{\small
+\textbf{Resumo.} Este relatório apresenta um método que treina modelos de aprendizado de máquina com simulações FDTD de nanocilindros de ouro sobre sílica para (i) prever a resposta óptica e (ii) estimar o índice de refração do meio sem conhecer a geometria, e o aplica à estimativa da concentração de etanol em misturas com gasolina. O método é validado numa base de 891 simulações na faixa $\ntop = 1{,}00$--$1{,}10$: uma MLP reproduz extinção, espalhamento, absorção e transmissão com $\R$ de 0,9992 a 0,9996 em geometrias não vistas, e um SVR estima $\ntop$ com erro absoluto médio (MAE) de 0,0012 em geometrias novas e 0,0015 com geometria e índice ausentes do treino. Absorção e/ou transmissão bastam como entrada. Um processo gaussiano é dez vezes mais preciso com curvas limpas, mas perde a vantagem com 0,5\% de ruído. Uma verificação numérica mostrou que a configuração original não estava convergida (picos deslocados em até 8 nm); uma configuração corrigida converge a menos de 1,2 nm. Na faixa dos combustíveis (1,36--1,46), um piloto restringiu o escopo a partículas com ressonância no visível, e uma campanha de 162 simulações em 27 geometrias, com a configuração corrigida, mostrou que o sensor calibrado para a sua geometria estima a concentração de etanol com MAE de 1,4 ponto percentual (pp), no nível de sensores experimentais; para geometrias nunca simuladas, o erro mediano é de 0,9 pp, crescendo nas bordas do espaço de geometrias e na região de partículas baixas, onde há competição de bandas. Curvas sintéticas do modelo direto reduzem o erro médio em geometrias novas em até 29\%.\\[0.4em]
+\textbf{Palavras-chave:} ressonância plasmônica localizada; FDTD; aprendizado de máquina; problema inverso; sensoriamento refratométrico; etanol; gasolina.}}
+\vspace{1.1em}
+
+%=====================================================================
+\section{Introdução}
+%=====================================================================
+Nanopartículas de ouro sustentam ressonâncias plasmônicas de superfície localizadas (LSPR) cuja posição espectral depende do índice de refração do meio, o que as torna transdutoras naturais para sensoriamento refratométrico~\cite{anker2008,mayer2011}. Para geometrias não esféricas sobre substrato, a resposta óptica só é obtida numericamente, por exemplo pelo método FDTD~\cite{yee1966,taflove2005}, e cada condição exige uma simulação. Modelos de aprendizado de máquina treinados com simulações aproximam esse mapeamento a custo desprezível~\cite{wiecha2020,arzola2020,verma2022,maia2026}.
+
+O controle de qualidade de combustíveis é uma aplicação natural: a adição de etanol à gasolina reduz o índice da mistura de forma aproximadamente linear~\cite{nita2017}, sensores ópticos em fibra já estimam a concentração com resolução da ordem de 1,5 ponto percentual~\cite{aristilde2019,rodriguez2014}, e sensores plasmônicos simulados foram propostos para classificar combustíveis e detectar adulteração~\cite{rahad2023}. O trabalho mais próximo do grupo~\cite{maia2026} trata o problema inverso geométrico, com um único sinal e meio fixo.
+
+Este relatório tem dois objetivos: validar o método (direto e inverso) numa base extensa e aplicá-lo à estimativa da concentração de etanol. As hipóteses são:
+\begin{enumerate}[label=\textbf{H\arabic*.}]
+\item o modelo direto reproduz as curvas em geometrias fora do treino;
+\item as curvas permitem estimar $\ntop$ sem a geometria;
+\item o inverso estima índices ausentes do treino;
+\item controles negativos não reproduzem o desempenho;
+\item na faixa dos combustíveis, as curvas permitem estimar a concentração de etanol com erro quantificável, inclusive para concentrações não vistas.
+\end{enumerate}
+
+%=====================================================================
+\section{Fundamentos}
+%=====================================================================
+\subsection{Sensor refratométrico plasmônico}
+A ressonância desloca-se para o vermelho quando o índice do meio aumenta; a sensibilidade $S=\mathrm{d}\lambda_{res}/\mathrm{d}n$ (nm/RIU) e a largura da banda (FWHM) definem a capacidade de resolver variações de índice~\cite{mayer2011}. Para um deslocamento mínimo detectável $\Delta\lambda$, a resolução em índice é $\delta n = \Delta\lambda/S$.
+
+\subsection{Índice das misturas gasolina--etanol}
+Nita et al.~\cite{nita2017} mediram $n_D$ (589,3 nm) de misturas de gasolina reformada com etanol entre 20 e 40\,°C e ajustaram
+\begin{equation}
+\ln n = a + b\,\phi + \frac{c}{T} + \frac{d\,\phi}{T},
+\label{eq:nita}
+\end{equation}
+com $\phi$ a fração volumétrica de gasolina, $T$ em kelvin e $a=0{,}2108$, $b=0{,}0567$, $c=28{,}853$, $d=1{,}9925$. A Eq.~\eqref{eq:nita} reproduz os índices puros (gasolina 1,4520; etanol 1,3624 a 20\,°C) e dá $\partial n/\partial c \approx -9\times10^{-4}$ por ponto percentual de etanol e $\partial n/\partial T \approx -4{,}6$ a $-5{,}2\times10^{-4}$\,K$^{-1}$: um grau não compensado equivale a $\approx$0,56 pp. A incerteza em concentração propaga-se como $u_c \approx u_n/|\partial n/\partial c|$.
+
+%=====================================================================
+\section{Métodos}
+%=====================================================================
+\subsection{Simulações e verificação numérica}
+Nanocilindros de ouro (Lorentz--Drude de Rakić~\cite{rakic1998}) sobre SiO$_2$ (Palik, sem perdas) em meio superior homogêneo de índice $\ntop$, com fonte TFSF sob incidência normal, simulados no Tidy3D 2.11.1~\cite{tidy3d}. Os cinco sinais são diferenças de fluxo entre a simulação com a partícula e uma de referência sem ela: seções de choque de espalhamento, absorção e extinção, e as variações de reflexão ($\Delta R$) e transmissão ($\Delta T$).
+
+\textbf{Configuração v1 (base do ar).} Domínio fixo de 750\,nm, caixas fixas e malha de 5\,nm. A verificação numérica (Tabela~\ref{tab:verif}) mostrou que ela \emph{não} está convergida: refinar a malha para 2,5\,nm desloca o pico em até 8,4\,nm em $\ntop=1{,}45$; ampliar o domínio desloca o espalhamento em 10\,nm, porque a face superior da caixa de espalhamento coincidia com a borda do domínio; e $\Delta R$, $\Delta T$ usam planos com a largura do domínio, o que os torna dependentes dele por construção ($\R$ de $\Delta R$ entre $-1{,}2$ e 0,35).
+
+\textbf{Configuração v2 (campanha dos combustíveis).} Caixas dimensionadas pela partícula com 200\,nm até a camada absorvente, refino local da malha na partícula e $\Delta R$/$\Delta T$ medidos pelas faces da caixa de espalhamento (área fixa). Com malha de 2\,nm, os picos ficam a menos de 1,2\,nm da referência de 1\,nm, e dobrar a margem até a PML muda os resultados em menos de 0,1\,nm. Uma ponte em $\ntop = 1{,}10$ mostrou que a v1 difere da v2 em $\approx$1,5\,nm (extinção e absorção), diferença que cresce com o índice. O fluxo residual do campo incidente na região de campo espalhado (aviso do Tidy3D para grades não uniformes na TFSF) é $\sim10^{-12}$ do fluxo espalhado.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{Verificação numérica: deslocamento do pico de extinção (nm), 60×170\,nm.}
+\label{tab:verif}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Config.} & \textbf{Variação} & $n=1{,}00$ & $n=1{,}45$\\
+\midrule
+v1 & malha 5 $\to$ 2,5\,nm & $-2{,}4$ & $-8{,}2$\\
+v1 & domínio ×1,5 & $+2{,}8$ & $+6{,}5$\\
+v2 & malha 2\,nm vs 1\,nm & -- & $-0{,}8$\\
+v2 & malha 3\,nm vs 1\,nm & -- & $+2{,}2$\\
+v2 & margem 400 vs 200\,nm & -- & $<0{,}1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As conclusões sobre aprendizado de máquina na base do ar permanecem válidas, porque treino e teste vêm do mesmo conjunto consistente de simulações; os valores físicos absolutos dessa base (posição de picos, $\Delta R$, $\Delta T$) carregam a incerteza numérica acima.
+
+\subsection{Bases de dados}
+\textbf{Ar (v1):} 891 simulações de 81 geometrias (raio 50--150\,nm, altura 100--170\,nm), 11 níveis de $\ntop$ (1,00--1,10), 50 comprimentos de onda (400--1200\,nm); 12 simulações de geometrias incompletas formam um teste externo.
+\textbf{Combustíveis (v2):} 162 simulações de 27 geometrias com ressonância no visível (Seção~\ref{sec:piloto}), $\ntop = 1{,}36$; 1,38; \ldots; 1,46 e 200 comprimentos de onda.
+
+\subsection{Modelos e protocolos}
+O modelo direto $f(r,h,\ntop,\lambda)\to$ 5 sinais compara ET, RF, GB, Ridge, SVR e MLP. O inverso $g(\mathbf{x})\to\ntop$ usa espectros (5 sinais ou subconjuntos), características extraídas ou só posições de pico, nunca a geometria. Todas as divisões separam geometrias inteiras (10 sorteios com 20\% das geometrias em teste). Protocolos: \emph{geometria nova}; \emph{índice novo} (um nível de $\ntop$ fora do treino de cada vez); \emph{combinado} (os dois); controles negativos (só geometria; alvo permutado); e, na campanha, \emph{uma geometria fora de cada vez}, para mapear o erro por geometria. A Etapa C usa o modelo direto para gerar curvas sintéticas, inclusive de geometrias intermediárias não simuladas (meio-passo da grade, só entre vizinhos de treino, nunca coincidindo com geometrias de teste).
+
+%=====================================================================
+\section{Resultados: validação do método (base do ar)}
+%=====================================================================
+\subsection{Modelo direto (H1)}
+A MLP foi a melhor em todos os sinais (Fig.~\ref{fig:ar_reg}): $\R$ de 0,9995 (extinção), 0,9996 (espalhamento e $\Delta T$), 0,9992 (absorção) e 0,9917 ($\Delta R$), contra 0,9965 e 0,942 do Extra Trees. Com 20 geometrias de treino a MLP já passa de $\R=0{,}995$ nos quatro sinais principais, e com 40, de 0,999. O resíduo de $\sigma_{ext}-(\sigma_{scat}+\sigma_{abs})$ é de 0,35\%. No teste externo, o modelo direto obteve $\R$ de 0,98 a 0,99 nos sinais principais. \textbf{H1 sustentada.}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.72\textwidth]{ar_regressores.png}
+\caption{Base do ar: $\R$ do modelo direto por sinal e regressor (geometrias fora do treino, 10 sorteios).}
+\label{fig:ar_reg}
+\end{figure}
+
+\subsection{Modelo inverso (H2--H4)}
+Sem a geometria, o SVR com os 5 sinais estimou $\ntop$ com MAE de 0,0012 ($\R=0{,}997$) em geometrias novas, um décimo do passo entre níveis; com ajuste aninhado de hiperparâmetros, 0,0005. Características extraídas erraram 0,0033 e só posições de pico, 0,010. Os controles falharam como esperado: só a geometria e o alvo permutado deram MAE de 0,027 e $\R\approx0$. Um controle adicional mostrou que os fluxos brutos da simulação de referência, que codificam a reflexão da interface substrato--meio, estimam o índice sem a partícula (MAE $<10^{-5}$ em geometria nova); por isso, só os sinais diferenciais entram nos modelos.
+
+Com o índice ausente do treino, o SVR obteve 0,0009 e, com geometria e índice novos, 0,0015. Regressores em árvore não interpolam: com Extra Trees, 44\% das previsões caem mais perto de um nível vizinho (Fig.~\ref{fig:ar_loo}). \textbf{H2, H3 e H4 sustentadas.}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.92\textwidth]{ar_loo.png}
+\caption{Base do ar, índice ausente do treino: MAE por nível retirado (esquerda) e $\ntop$ previsto contra o verdadeiro (direita).}
+\label{fig:ar_loo}
+\end{figure}
+
+\subsection{Sinais mensuráveis}
+Absorção e transmissão são os sinais mais simples de medir. No caso combinado, o SVR obteve 0,0016 com extinção + $\Delta T$, 0,0016 com absorção + $\Delta T$ normalizados e 0,0022 só com $\Delta T$, contra 0,0015 com os cinco sinais (Fig.~\ref{fig:ar_sinais}). A normalização de cada curva pelo seu máximo torna o estimador imune à escala de amplitude (potência da fonte), mas aumenta a sensibilidade a ruído.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.72\textwidth]{ar_sinais.png}
+\caption{Base do ar: MAE de $\ntop$ com sinais mensuráveis (SVR), brutos e normalizados, nos três protocolos.}
+\label{fig:ar_sinais}
+\end{figure}
+
+\subsection{Processo gaussiano e robustez}
+O processo gaussiano (GP) foi o melhor inverso com curvas limpas: 0,00012 em geometria nova e 0,00017 no caso combinado (extinção + $\Delta T$). Sob perturbações, porém, ele degrada rapidamente (Fig.~\ref{fig:ar_gp}): com 0,5\% de ruído, 0,012--0,019 contra 0,0012--0,0017 do SVR; com 0,5\,nm de deslocamento do eixo, 0,003--0,012 contra $\approx$0,0015. A cobertura do intervalo de $\pm2\sigma$ do GP é de 81\% com curvas limpas e cai a 21\% com deslocamento do eixo. \textbf{Para dados medidos, a recomendação é o SVR.} O SVR com espectros também foi mais robusto que as características: com 5\% de ruído, 0,0033 contra 0,015--0,017.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.92\textwidth]{ar_robustez_gp.png}
+\caption{Base do ar: MAE (acima) do GP e do SVR sob ruído, amplitude, linha de base e eixo, e cobertura do intervalo $\pm2\sigma$ do GP (abaixo).}
+\label{fig:ar_gp}
+\end{figure}
+
+\subsection{Curvas sintéticas (Etapa C)}
+Treinado só com curvas sintéticas e testado em FDTD, o inverso obteve 0,0055 (5 sinais) e 0,0069 (absorção + $\Delta T$); com curvas normalizadas, a transferência piora (0,011--0,022). Com 10 geometrias FDTD, completar o treino com sintéticas reduziu o erro de 0,0114 para 0,0074 (5 sinais) e de 0,0169 para 0,0087 (extinção + $\Delta T$).
+
+\subsection{Posição do pico}
+Com 50 comprimentos de onda, a posição discreta do pico varia em degraus ($\R$ mediano 0,75 da reta posição $\times$ índice); com refinamento parabólico, 0,999 (Fig.~\ref{fig:ar_pico}). Na campanha com 200 comprimentos de onda, o $\R$ mediano do pico discreto sobe para 0,98: o efeito era da grade.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.92\textwidth]{ar_pico.png}
+\caption{Base do ar: posição do pico discreta e parabólica, linearidade por geometria e saltos do pico discreto.}
+\label{fig:ar_pico}
+\end{figure}
+
+%=====================================================================
+\section{Resultados: aplicação à concentração de etanol}
+%=====================================================================
+\subsection{Piloto e escopo}\label{sec:piloto}
+Quatro geometrias foram simuladas em $\ntop = 1{,}36$--$1{,}46$ (configuração v1, antes da verificação). As partículas altas e finas (50×170 e 60×170\,nm) mantiveram resposta linear ($\R=0{,}999$), sensibilidade de 230--238\,nm/RIU, bandas mais estreitas que no ar e erro de 0,001 no índice fora da grade (Fig.~\ref{fig:piloto}). Nas grandes, a ressonância foi para o infravermelho próximo, alcançou a borda da janela (1200\,nm) ou deu lugar a outra banda. \textbf{Decisão:} restringir a campanha a geometrias com ressonância prevista no visível ($\le$750\,nm) em toda a faixa, por instrumentação (espectrômetros de silício) e por inequivocidade do sinal.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{piloto_picos.png}
+\caption{Piloto: posição do pico de extinção, $\Delta T$ e absorção contra $\ntop$ para as quatro geometrias.}
+\label{fig:piloto}
+\end{figure}
+
+\subsection{Campanha}
+Das 35 geometrias que satisfazem o critério, 22 (pico previsto $\le$700\,nm) foram simuladas nos índices pares, e cinco foram acrescentadas para adensar a região de alturas baixas, totalizando 162 simulações (custo $\approx$5,8 FlexCredits). O modelo direto (MLP) manteve $\R$ de 0,9984--0,9988 nos sinais principais e 0,9967 em $\Delta R$, agora bem definido. A sensibilidade mediana é de 203\,nm/RIU.
+
+\subsection{Sensor calibrado: concentração não vista}
+Com a geometria conhecida e a concentração fora do treino, o erro é de \textbf{1,4 pp} (5 sinais; RMSE 1,7, p95 3,3) e de 1,5--1,7 pp com sinais mensuráveis (Tabela~\ref{tab:conc}, Fig.~\ref{fig:conc}). Um grau de temperatura não compensado eleva o MAE para 1,43 pp, dois graus para 1,71 e cinco graus para 3,1. Apenas os índices dentro da faixa calibrada de Nita (1,38--1,44, $\approx$13--80\% de etanol) foram convertidos.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Erro de concentração de etanol (pp), SVR, 10 sorteios. Última coluna: índice novo com 5\,°C não compensados.}
+\label{tab:conc}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Entrada} & \textbf{Índ.\ novo} & \textbf{Geom.\ nova} & \textbf{Comb.} & \textbf{+5\,°C}\\
+\midrule
+5 sinais & \textbf{1,39} & 3,18 & 3,63 & 3,12\\
+ext.+abs.\ norm. & 1,53 & 8,07 & 8,37 & 3,26\\
+ext.+$\Delta T$ & 1,55 & 5,68 & 6,21 & 3,38\\
+ext.+abs. & 1,74 & 4,62 & 5,18 & 3,51\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.92\textwidth]{comb_concentracao.png}
+\caption{Campanha dos combustíveis: concentração de etanol estimada contra a verdadeira, melhor entrada por protocolo.}
+\label{fig:conc}
+\end{figure}
+
+\subsection{Geometria nunca simulada}
+Com dez sorteios (cerca de 21 geometrias de treino), o erro em geometria nova é de 3,2 pp (5 sinais). O mapa com uma geometria fora de cada vez (Fig.~\ref{fig:mapa}) mostra que esse valor é dominado por poucas geometrias: com aumento sintético, a \textbf{mediana é de 0,94 pp} (5 sinais) e 1,07 pp (extinção + $\Delta T$). Na região de altura $\ge$130\,nm, a maioria das geometrias fica entre 0,5 e 1,1 pp; as exceções estão nas bordas do espaço (até 4,7 pp). Na região de alturas baixas, o erro mediano é de 2,4 pp, coerente com a competição de bandas observada na base do ar (troca do pico dominante em 50×110 e 60×120\,nm). O pior caso, 50×100\,nm (14--24 pp), é a geometria de menor sensibilidade (51\,nm/RIU no ar) e com apenas dois vizinhos de treino.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.72\textwidth]{comb_mapa.png}
+\caption{Erro de concentração (pp) com cada geometria fora do treino, sem e com geometrias sintéticas (5 sinais).}
+\label{fig:mapa}
+\end{figure}
+
+\subsection{Aumento com geometrias sintéticas}
+As curvas sintéticas de geometrias intermediárias reduziram o erro médio no mapa de 3,24 para 2,30 pp com extinção + $\Delta T$ ($-$29\%), de 3,29 para 2,74 pp com extinção + absorção e de 2,35 para 2,16 pp com 5 sinais (Fig.~\ref{fig:aumento}). Nos dez sorteios, a redução foi de 4,62 para 3,23 pp (extinção + absorção, geometria nova).
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.72\textwidth]{comb_aumento.png}
+\caption{Erro de concentração em geometria nova e no caso combinado, com e sem geometrias sintéticas (10 sorteios).}
+\label{fig:aumento}
+\end{figure}
+
+%=====================================================================
+\section{Discussão}
+%=====================================================================
+\textbf{Comparação com a literatura.} O sensor calibrado (1,4 pp) está no nível da resolução estimada do sensor de fibra com rede de Bragg inclinada (1,5 pp)~\cite{aristilde2019}, que também compensa a temperatura com resolução de 0,5\,°C; a Tabela~\ref{tab:conc} indica que um controle de 1--2\,°C é suficiente. A comparação tem duas ressalvas: o meio foi tratado como não dispersivo, com índices a 589,3\,nm, e a calibração de Nita vale para uma gasolina específica, enquanto a gasolina brasileira tem índice base diferente (1,398 em~\cite{aristilde2019}); num sensor real, seria preciso medir uma amostra de referência.
+
+\textbf{O que é validado.} A base do ar valida o método de aprendizado de máquina; a campanha, com a configuração convergida, valida a aplicação. As duas não devem ser misturadas num mesmo treino.
+
+\textbf{Limitações.} (i) A base do ar tem incerteza numérica de alguns nanômetros na posição dos picos, e nela $\Delta R$ e $\Delta T$ não têm significado físico bem definido. (ii) Meio não dispersivo e sem absorção no infravermelho. (iii) Região de partículas baixas mais difícil, por competição de bandas. (iv) Perturbações de robustez simplificadas. (v) Estudo numérico, sem validação experimental.
+
+%=====================================================================
+\section{Conclusões}
+%=====================================================================
+O método reproduz a resposta óptica de nanocilindros de ouro com $\R>0{,}999$ e estima o índice do meio sem conhecer a geometria, inclusive para índices não vistos, desde que se use um regressor contínuo; absorção e transmissão bastam como entrada. A verificação numérica corrigiu a configuração das simulações. Na faixa dos combustíveis, o sensor calibrado estima a concentração de etanol com 1,4 pp e, para geometrias não simuladas, com erro mediano de 0,9 pp, crescendo onde o espaço de geometrias é pouco coberto ou há competição de bandas; curvas sintéticas reduzem esse erro sem novas simulações. \textbf{H1--H5 sustentadas.}
+
+\textbf{Trabalhos futuros:} índices ímpares da campanha (passo 0,01), geometrias entre 700 e 750\,nm, dispersão do meio, misturas de diesel com querosene, normalização robusta do espectro e validação experimental.
+
+\begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{1pt}
+\bibitem{anker2008} J.~N. Anker et al., Biosensing with plasmonic nanosensors, \emph{Nat.\ Mater.} 7 (2008) 442--453.
+\bibitem{aristilde2019} S. Aristilde, C.~M.~B. Cordeiro, J.~H. Osório, Gasoline quality sensor based on tilted fiber Bragg gratings, \emph{Photonics} 6 (2019) 51.
+\bibitem{arzola2020} J.~A. Arzola-Flores, A.~L. González, Machine learning for predicting the surface plasmon resonance of perfect and concave gold nanocubes, \emph{J.\ Phys.\ Chem.\ C} 124 (2020) 25447--25454.
+\bibitem{maia2026} L.~S.~P. Maia et al., Resonance spectrum prediction and inverse design of plasmonic gold nanostructures based on regression, \emph{J.\ Mater.\ Res.} 41 (2026) 770--786.
+\bibitem{mayer2011} K.~M. Mayer, J.~H. Hafner, Localized surface plasmon resonance sensors, \emph{Chem.\ Rev.} 111 (2011) 3828--3857.
+\bibitem{nita2017} I. Nita, E. Geacai, O. Iulian, S. Osman, Study of the refractive index of gasoline+alcohol pseudo-binary mixtures, \emph{Ovidius Univ.\ Ann.\ Chem.} 28 (2017) 18--24.
+\bibitem{rahad2023} R. Rahad et al., Fuel classification and adulteration detection using a highly sensitive plasmonic sensor, \emph{Sens.\ Bio-Sens.\ Res.} 40 (2023) 100560.
+\bibitem{rakic1998} A.~D. Rakić et al., Optical properties of metallic films for vertical-cavity optoelectronic devices, \emph{Appl.\ Opt.} 37 (1998) 5271--5283.
+\bibitem{rodriguez2014} A.~J. Rodríguez Rodríguez et al., Gasohol quality control for real time applications by means of a multimode interference fiber sensor, \emph{Sensors} 14 (2014) 17817--17828.
+\bibitem{taflove2005} A. Taflove, S.~C. Hagness, \emph{Computational Electrodynamics: The Finite-Difference Time-Domain Method}, 3.\ ed., Artech House, 2005.
+\bibitem{tidy3d} Flexcompute, Tidy3D, versão 2.11.1, 2026.
+\bibitem{verma2022} S. Verma et al., Artificial neural network modelling for optimizing the optical parameters of plasmonic paired nanostructures, \emph{Nanomaterials} 12 (2022) 170.
+\bibitem{wiecha2020} P.~R. Wiecha, O.~L. Muskens, Deep learning meets nanophotonics, \emph{Nano Lett.} 20 (2020) 329--338.
+\bibitem{yee1966} K.~S. Yee, Numerical solution of initial boundary value problems involving Maxwell's equations in isotropic media, \emph{IEEE Trans.\ Antennas Propag.} 14 (1966) 302--307.
+\end{thebibliography}
+\end{document}
