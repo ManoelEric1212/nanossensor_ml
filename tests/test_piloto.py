@@ -41,3 +41,11 @@ def test_ingestao_e_verificacao(tmp_path):
     assert np.allclose(df["sigma_ext_um2"].to_numpy(), ref["sigma_ext_um2"].to_numpy())
     v = verificar(df)
     assert (v["dif_relativa"] < 1e-9).all()
+
+
+def test_comparar_ponte(tmp_path):
+    from nanossensor.piloto import comparar_ponte
+    base = pd.read_csv(gerar_base(tmp_path / "b.csv", raios=[60], alturas=[120], niveis=[1.10]))
+    base = base[(base.radius_nm == 60) & (base.height_nm == 120)]
+    tab = comparar_ponte(base.copy(), base)
+    assert len(tab) == 5 and tab["confere"].all() and np.allclose(tab["dif_pico_nm"], 0)

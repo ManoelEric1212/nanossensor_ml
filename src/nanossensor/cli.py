@@ -57,6 +57,10 @@ def main(argv=None):
     p.add_argument("--sim", action="store_true", help="inicia sem pedir confirmação (use com --max-creditos)")
     p.add_argument("--saida-base", help="arquivo da base longa gerada por 'baixar' (padrão: dados/dataset_long_<campanha>.csv)")
     p.add_argument("--copiar-para", help="pasta para copiar a base gerada (ex.: a pasta do Google Drive para computador)")
+    p = sub.add_parser("comparar-ponte", help="compara simulações novas com as da base nas mesmas condições (r, h, n_top)")
+    p.add_argument("--nova", required=True, help="base longa nova (ex.: dados/dataset_long_fumaca.csv)")
+    p.add_argument("--base", default="dados/dataset_long_air.csv")
+    p.add_argument("--saida", help="CSV para gravar a comparação (ex.: docs/piloto/ponte_fumaca.csv)")
     p = sub.add_parser("publicar", help="copia uma rodada para docs/resultados/<rodada> (para versionar no git)")
     p.add_argument("--config", required=True)
     p.add_argument("--rodada", required=True)
@@ -100,6 +104,19 @@ def main(argv=None):
                             "resolucao_pp_dl_0.5nm", "erro_indice_fora_da_grade", "aprovada"] if c in res["decisao"]]
         print(res["decisao"][cols].round(4).to_string(index=False))
         print(f"\nAprovadas: {res['aprovadas']} de {len(res['decisao'])}. Detalhes em {a.saida}/DECISAO_PILOTO.md")
+        return 0
+    if a.cmd == "comparar-ponte":
+        import pandas as pd
+        from .piloto import comparar_ponte
+        tab = comparar_ponte(pd.read_csv(a.nova), pd.read_csv(a.base))
+        if tab.empty:
+            print("Nenhuma condição (r, h, n_top) em comum com a base."); return 1
+        print(tab.round(5).to_string(index=False))
+        print("\nREPRODUZ a base." if tab["confere"].all() else
+              "\nATENÇÃO: diferenças acima da tolerância (R² ≥ 0,999 e pico a até 2 nm) em: "
+              + ", ".join(tab.loc[~tab["confere"], "sinal"]))
+        if a.saida:
+            Path(a.saida).parent.mkdir(parents=True, exist_ok=True); tab.to_csv(a.saida, index=False); print(f"Gravado em {a.saida}")
         return 0
     if a.cmd == "simular":
         from . import simulacao as sm

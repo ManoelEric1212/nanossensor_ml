@@ -46,3 +46,23 @@ def test_extrair_fluxos():
     df = sm.extrair_fluxos(dados)
     assert np.isclose(df["lambda_nm"].min(), 400) and np.isclose(df["lambda_nm"].max(), 1200)
     assert df["lambda_nm"].is_monotonic_increasing and list(df.columns[1:]) == list(sm.MONITORES_FLUXO)
+
+
+def test_manifesto_relido_aceita_texto(tmp_path):
+    """Regressão: colunas de texto vazias eram lidas como float e o 'baixar' falhava ao gravar o caminho do .hdf5."""
+    t = pd.DataFrame([
+        {"tarefa": "P001", "tipo": "completa", "family": "cylinder", "radius_nm": 80, "height_nm": 120, "n_top": 1.10, "n_freqs": 30},
+        {"tarefa": "P002", "tipo": "background", "family": "cylinder", "radius_nm": np.nan, "height_nm": np.nan, "n_top": 1.10, "n_freqs": 30},
+    ])
+    t.to_csv(tmp_path / "t.csv", index=False)
+    sm.preparar(tmp_path / "t.csv", "c", raiz=tmp_path)
+    c = sm.Campanha("c", tmp_path); m = c.ler()
+    m.at[0, "arquivo_resultado"] = "hdf5/P001.hdf5"; m.at[0, "task_id"] = "fdve-123"; m.at[0, "custo_estimado"] = 0.02
+    c.gravar(m); m2 = c.ler()
+    assert m2.at[0, "arquivo_resultado"] == "hdf5/P001.hdf5" and m2.at[1, "arquivo_resultado"] == ""
+    assert m2["fator_run_time"].eq(20).all()
+
+
+def test_fator_run_time():
+    a = sm.montar_simulacao(80, 120, 1.4, 30); b = sm.montar_simulacao(80, 120, 1.4, 30, fator_run_time=40)
+    assert np.isclose(b.run_time, 2 * a.run_time)

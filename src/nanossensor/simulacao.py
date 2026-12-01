@@ -39,8 +39,10 @@ ESPEC_BASE = {
 }
 MONITORES_FLUXO = {"scat": "scat_box", "abs": "abs_box", "refl": "refl_flux", "tran": "tran_flux"}
 COLUNAS_MANIFESTO = ["tarefa", "tipo", "estudo", "family", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm",
-                     "fator_dominio", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
+                     "fator_dominio", "fator_run_time", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
                      "arquivo_resultado", "atualizado_em"]
+COLUNAS_TEXTO = ["tarefa", "tipo", "estudo", "family", "tarefa_background", "arquivo_simulacao", "task_id", "status",
+                 "arquivo_resultado", "atualizado_em"]
 STATUS_FINAIS_OK = {"success"}
 STATUS_ERRO = {"error", "diverged", "deleted", "aborted"}
 
@@ -70,7 +72,7 @@ def _td():
 
 
 def montar_simulacao(radius_nm, height_nm, n_top, n_freqs=200, completa=True, malha_xy_nm=5.0, fator_dominio=1.0,
-                     espec: dict | None = None):
+                     espec: dict | None = None, fator_run_time: float | None = None):
     """Simulação Tidy3D de um nanocilindro de ouro sobre SiO₂ (ou só o background, se completa=False)."""
     td = _td()
     from tidy3d import material_library as ml
@@ -103,7 +105,7 @@ def montar_simulacao(radius_nm, height_nm, n_top, n_freqs=200, completa=True, ma
     return td.Simulation(center=(0, 0, (h_ar - h_subs) / 2), size=(w + 2 * t_pml, w + 2 * t_pml, h_ar + h_subs + 2 * t_pml),
                          medium=td.Medium(permittivity=float(n_top) ** 2), structures=estruturas, sources=[fonte],
                          monitors=monitores, boundary_spec=td.BoundarySpec.all_sides(td.PML()), grid_spec=malha,
-                         run_time=e["execucao"]["fator_run_time"] / fwidth, shutoff=e["execucao"]["shutoff"])
+                         run_time=(fator_run_time or e["execucao"]["fator_run_time"]) / fwidth, shutoff=e["execucao"]["shutoff"])
 
 
 # ------------------------------------------------------------------ manifesto
@@ -121,7 +123,13 @@ class Campanha:
     def ler(self) -> pd.DataFrame:
         if not self.arq_manifesto.exists():
             raise FileNotFoundError(f"Campanha '{self.nome}' não preparada. Rode: nanossensor simular preparar ...")
-        return pd.read_csv(self.arq_manifesto, dtype={"task_id": str, "tarefa_background": str})
+        m = pd.read_csv(self.arq_manifesto, dtype={c: str for c in COLUNAS_TEXTO}, keep_default_na=False)
+        for c in ["radius_nm", "height_nm", "n_top", "malha_xy_nm", "fator_dominio", "custo_estimado", "fator_run_time"]:
+            if c in m:
+                m[c] = pd.to_numeric(m[c].replace("", np.nan), errors="coerce")
+        if "fator_run_time" not in m:
+            m["fator_run_time"] = ESPEC_BASE["execucao"]["fator_run_time"]
+        return m
 
     def gravar(self, m: pd.DataFrame):
         m.to_csv(self.arq_manifesto, index=False)
@@ -129,7 +137,7 @@ class Campanha:
 
 def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
     """Para cada simulação completa, a tarefa de background com o mesmo índice, malha, domínio e nº de frequências."""
-    chave = lambda r: (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio))
+    chave = lambda r: (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio), float(r.fator_run_time))
     bgs = {chave(r): r.tarefa for r in t[t["tipo"] == "background"].itertuples()}
     return t.apply(lambda r: bgs.get(chave(r), "") if r.tipo == "completa" else "", axis=1)
 
@@ -138,7 +146,8 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
     """Monta e valida localmente todas as simulações da lista de tarefas (sem acessar a nuvem nem gastar créditos)."""
     c = Campanha(nome, raiz)
     t = pd.read_csv(tarefas_csv)
-    for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200)]:
+    for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200),
+                        ("fator_run_time", ESPEC_BASE["execucao"]["fator_run_time"])]:
         if col not in t:
             t[col] = padrao
         t[col] = t[col].fillna(padrao)
@@ -150,14 +159,15 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
     linhas = []
     for r in t.itertuples():
         sim = montar_simulacao(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
-                               malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio)
+                               malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio, fator_run_time=r.fator_run_time)
         if validar:
             sim.validate_pre_upload()
         arq = c.pasta / "sims" / f"{r.tarefa}.json"
         sim.to_file(str(arq))
         linhas.append({"tarefa": r.tarefa, "tipo": r.tipo, "estudo": r.estudo, "family": "cylinder",
                        "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top, "n_freqs": int(r.n_freqs),
-                       "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio, "tarefa_background": r.tarefa_background,
+                       "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio, "fator_run_time": r.fator_run_time,
+                       "tarefa_background": r.tarefa_background,
                        "arquivo_simulacao": arq.relative_to(c.pasta).as_posix(), "task_id": "", "status": "preparada",
                        "custo_estimado": np.nan, "arquivo_resultado": "", "atualizado_em": _agora()})
     m = pd.DataFrame(linhas, columns=COLUNAS_MANIFESTO)
@@ -297,6 +307,7 @@ def baixar(nome: str, raiz: Path | None = None, saida_base: Path | None = None, 
             raise ValueError(f"{r.tarefa}: grades espectrais diferentes entre completa e background")
         out = pd.DataFrame({"family": "cylinder", "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top,
                             "lambda_nm": full["lambda_nm"], "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio,
+                            "fator_run_time": r.fator_run_time,
                             "estudo": r.estudo, "tarefa": r.tarefa})
         for k in MONITORES_FLUXO:
             out[f"raw_{k}_full"] = full[k].to_numpy(); out[f"raw_{k}_bg"] = bg[k].to_numpy()
