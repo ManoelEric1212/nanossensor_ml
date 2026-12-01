@@ -1,0 +1,5 @@
+hipotese,veredito,criterio,evidencia
+H1,sustentada,"R² > 0,99 nos 4 sinais principais (modelo adotado)",dT=0.9986; abs=0.9984; ext=0.9987; scat=0.9988
+H2,sustentada,"melhor espectro MAE < 0,005 e só geometria R² < 0,1",melhor espectro MAE=0.00134; só geometria R²=-0.186
+H3,não sustentada,"geometria e índice novos: espectros + SVR com MAE < 0,005",esp_5 SVR 0.00779; carac_v1 SVR 0.01434; carac_v1 ET 0.02232
+H4,sustentada,"alvo embaralhado e só geometria com R² < 0,1",embaralhado R² máx=0.002; só geometria R²=-0.186

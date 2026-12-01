@@ -1,0 +1,31 @@
+\begin{table}
+\caption{Inverso, geometria nova: melhor modelo por representação}
+\label{tab:B_calibrado_melhores}
+\begin{tabular}{llrr}
+\toprule
+ &  & MAE & R2 \\
+representacao & modelo &  &  \\
+\midrule
+esp_ext & GP & 0.0013 & 0.9908 \\
+\cline{1-4}
+esp_5 & SVR & 0.0032 & 0.9761 \\
+\cline{1-4}
+esp_3 & SVR & 0.0040 & 0.9589 \\
+\cline{1-4}
+esp_ext_scat & SVR & 0.0042 & 0.9580 \\
+\cline{1-4}
+esp_ext_dT & SVR & 0.0050 & 0.9429 \\
+\cline{1-4}
+carac_v1 & GP & 0.0069 & 0.8811 \\
+\cline{1-4}
+carac_v2 & GP & 0.0075 & 0.8451 \\
+\cline{1-4}
+picos_v1 & Ridge & 0.0279 & 0.0633 \\
+\cline{1-4}
+picos_v2 & RF & 0.0281 & 0.0266 \\
+\cline{1-4}
+so_geometria & ET & 0.0300 & -0.0000 \\
+\cline{1-4}
+\bottomrule
+\end{tabular}
+\end{table}

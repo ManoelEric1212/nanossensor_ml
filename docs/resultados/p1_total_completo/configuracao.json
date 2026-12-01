@@ -1,0 +1,64 @@
+{
+  "modo": "completo",
+  "campanha": "combustivel_p1_total",
+  "dados": {
+    "fonte": "local",
+    "arquivo": "C:\\Users\\Manoel\\Desktop\\mestrado 2026\\Projeto\\Code\\nanossensor_ml\\dados\\dataset_long_campanha_p1_total.csv",
+    "drive_id": "",
+    "pasta_drive_desktop": ""
+  },
+  "saida": "C:\\Users\\Manoel\\Desktop\\mestrado 2026\\Projeto\\Code\\nanossensor_ml\\resultados\\combustivel_p1_total",
+  "semente": 42,
+  "fracao_teste": 0.2,
+  "n_jobs": -1,
+  "modelo_direto_adotado": "MLP",
+  "modelo_direto_interp": "MLP",
+  "parametros": {
+    "N_SPLITS": 10,
+    "ARVORES": 500,
+    "SVR_MAX_LINHAS_DIRETO": 12000,
+    "MLP_ITER": 500,
+    "USAR_GP": true,
+    "N_PERMUTACOES": 30,
+    "ROB_SPLITS": 5,
+    "ROB_REPETICOES": 3,
+    "CURVA_APRENDIZADO": [
+      5,
+      10,
+      20,
+      40,
+      65
+    ],
+    "NIVEIS_INTERP": null,
+    "C_POUCAS_GEOMETRIAS": [
+      5,
+      10,
+      20,
+      40
+    ],
+    "SEMENTE": 42,
+    "FRACAO_TESTE": 0.2
+  },
+  "executar": [
+    "3.2",
+    "3.4",
+    "3.5",
+    "3.6",
+    "3.7",
+    "4.3",
+    "4.4",
+    "4.5",
+    "4.7",
+    "4.8",
+    "4.9",
+    "4.10",
+    "4.11",
+    "5.2",
+    "5.3",
+    "5.4",
+    "5.6",
+    "5.7",
+    "8.2"
+  ],
+  "raiz": "C:\\Users\\Manoel\\Desktop\\mestrado 2026\\Projeto\\Code\\nanossensor_ml"
+}
