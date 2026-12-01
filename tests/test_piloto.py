@@ -77,7 +77,9 @@ def test_planejar_campanha_partes(tmp_path):
     assert len(g) > 0 and (g["lambda_prevista_nmax_nm"] <= lim).all()
     comp = t[t.tipo == "completa"]
     assert len(comp) == len(g) * (len(N_CAMPANHA) + len(N_TESTE_CAMPANHA))
-    assert set(comp.loc[comp.uso_do_indice == "teste", "parte"]) == {2}
+    assert set(comp.loc[comp.uso_do_indice == "teste", "parte"]) == {3}
+    assert set(comp.loc[comp.parte == 1, "n_top"]) == set(N_CAMPANHA[0::2]) and set(comp.loc[comp.parte == 2, "n_top"]) == set(N_CAMPANHA[1::2])
+    assert (t["versao_config"] == "v2").all() and t.loc[t.parte == 1, "envelope_radius_nm"].nunique() == 1
     for parte, d in t.groupby("parte"):   # cada parte tem background para todos os seus índices
         assert set(d.loc[d.tipo == "completa", "n_top"]) == set(d.loc[d.tipo == "background", "n_top"])
 

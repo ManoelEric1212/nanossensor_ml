@@ -38,9 +38,10 @@ ESPEC_BASE = {
     "execucao": {"fator_run_time": 20, "shutoff": 1e-7},
 }
 MONITORES_FLUXO = {"scat": "scat_box", "abs": "abs_box", "refl": "refl_flux", "tran": "tran_flux"}
-COLUNAS_CONFIG = ["versao_config", "dl_particula_nm", "margem_pml_nm"]
+COLUNAS_CONFIG = ["versao_config", "dl_particula_nm", "margem_pml_nm", "envelope_radius_nm", "envelope_height_nm"]
 COLUNAS_MANIFESTO = ["tarefa", "tipo", "estudo", "family", "radius_nm", "height_nm", "n_top", "n_freqs", "malha_xy_nm",
-                     "fator_dominio", "fator_run_time", "versao_config", "dl_particula_nm", "margem_pml_nm", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
+                     "fator_dominio", "fator_run_time", "versao_config", "dl_particula_nm", "margem_pml_nm", "envelope_radius_nm",
+                     "envelope_height_nm", "tarefa_background", "arquivo_simulacao", "task_id", "status", "custo_estimado",
                      "arquivo_resultado", "atualizado_em"]
 COLUNAS_TEXTO = ["tarefa", "tipo", "estudo", "family", "versao_config", "tarefa_background", "arquivo_simulacao", "task_id", "status",
                  "arquivo_resultado", "atualizado_em"]
@@ -194,20 +195,28 @@ class Campanha:
             raise FileNotFoundError(f"Campanha '{self.nome}' não preparada. Rode: nanossensor simular preparar ...")
         m = pd.read_csv(self.arq_manifesto, dtype={c: str for c in COLUNAS_TEXTO}, keep_default_na=False)
         for c in ["radius_nm", "height_nm", "n_top", "malha_xy_nm", "fator_dominio", "custo_estimado", "fator_run_time",
-                  "dl_particula_nm", "margem_pml_nm"]:
+                  "dl_particula_nm", "margem_pml_nm", "envelope_radius_nm", "envelope_height_nm"]:
             if c in m:
                 m[c] = pd.to_numeric(m[c].replace("", np.nan), errors="coerce")
         if "fator_run_time" not in m:
             m["fator_run_time"] = ESPEC_BASE["execucao"]["fator_run_time"]
         if "versao_config" not in m:
             m["versao_config"] = "v1"
-        for c in ["dl_particula_nm", "margem_pml_nm"]:
+        for c in ["dl_particula_nm", "margem_pml_nm", "envelope_radius_nm", "envelope_height_nm"]:
             if c not in m:
                 m[c] = np.nan
         return m
 
     def gravar(self, m: pd.DataFrame):
         m.to_csv(self.arq_manifesto, index=False)
+
+
+def _geometria_grade(r) -> tuple:
+    """Geometria que define domínio, caixas e malha na v2: o envelope da campanha, se houver; senão a própria partícula."""
+    er, eh = getattr(r, "envelope_radius_nm", np.nan), getattr(r, "envelope_height_nm", np.nan)
+    if pd.notna(er) and pd.notna(eh):
+        return (float(er), float(eh))
+    return (float(r.radius_nm), float(r.height_nm))
 
 
 def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
@@ -217,7 +226,7 @@ def _parear_backgrounds(t: pd.DataFrame) -> pd.Series:
         base = (round(float(r.n_top), 4), int(r.n_freqs), float(r.malha_xy_nm), float(r.fator_dominio), float(r.fator_run_time),
                 str(r.versao_config))
         if str(r.versao_config) == "v2":
-            base += (float(r.dl_particula_nm), float(r.margem_pml_nm), float(r.radius_nm), float(r.height_nm))
+            base += (float(r.dl_particula_nm), float(r.margem_pml_nm)) + _geometria_grade(r)
         return base
     bgs = {chave(r): r.tarefa for r in t[t["tipo"] == "background"].itertuples()}
     return t.apply(lambda r: bgs.get(chave(r), "") if r.tipo == "completa" else "", axis=1)
@@ -235,7 +244,8 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
             raise ValueError(f"Nenhuma tarefa na parte {parte}.")
     for col, padrao in [("estudo", nome), ("malha_xy_nm", ESPEC_BASE["malha"]["dl_xy_nm"]), ("fator_dominio", 1.0), ("n_freqs", 200),
                         ("fator_run_time", ESPEC_BASE["execucao"]["fator_run_time"]), ("versao_config", "v1"),
-                        ("dl_particula_nm", ESPEC_V2["dl_particula_nm"]), ("margem_pml_nm", ESPEC_V2["margem_pml_nm"])]:
+                        ("dl_particula_nm", ESPEC_V2["dl_particula_nm"]), ("margem_pml_nm", ESPEC_V2["margem_pml_nm"]),
+                        ("envelope_radius_nm", np.nan), ("envelope_height_nm", np.nan)]:
         if col not in t:
             t[col] = padrao
         t[col] = t[col].fillna(padrao)
@@ -249,7 +259,7 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
         if str(r.versao_config) == "v2":
             sim = montar_simulacao_v2(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
                                       dl_particula_nm=r.dl_particula_nm, margem_pml_nm=r.margem_pml_nm,
-                                      fator_run_time=r.fator_run_time, geometria_de=(r.radius_nm, r.height_nm))
+                                      fator_run_time=r.fator_run_time, geometria_de=_geometria_grade(r))
         else:
             sim = montar_simulacao(r.radius_nm, r.height_nm, r.n_top, r.n_freqs, completa=(r.tipo == "completa"),
                                    malha_xy_nm=r.malha_xy_nm, fator_dominio=r.fator_dominio, fator_run_time=r.fator_run_time)
@@ -261,6 +271,7 @@ def preparar(tarefas_csv: Path, nome: str, raiz: Path | None = None, validar=Tru
                        "radius_nm": r.radius_nm, "height_nm": r.height_nm, "n_top": r.n_top, "n_freqs": int(r.n_freqs),
                        "malha_xy_nm": r.malha_xy_nm, "fator_dominio": r.fator_dominio, "fator_run_time": r.fator_run_time,
                        "versao_config": r.versao_config, "dl_particula_nm": r.dl_particula_nm, "margem_pml_nm": r.margem_pml_nm,
+                       "envelope_radius_nm": r.envelope_radius_nm, "envelope_height_nm": r.envelope_height_nm,
                        "tarefa_background": r.tarefa_background,
                        "arquivo_simulacao": arq.relative_to(c.pasta).as_posix(), "task_id": "", "status": "preparada",
                        "custo_estimado": np.nan, "arquivo_resultado": "", "atualizado_em": _agora()})
