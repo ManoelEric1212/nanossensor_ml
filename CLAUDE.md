@@ -102,6 +102,13 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
 - Figuras em português, com rótulos sem nomes de código.
 - Testes com `pytest`, usando uma base sintética pequena com a mesma estrutura da real.
 
+## Publicação: pendências (dez. 2026) — ler primeiro ao retomar
+- **Artigo (PNFA):** está no repositório `ManoelEric1212/projeto-mestrado`, ramo `adiciona-artigo-formato`,
+  `publication/paper_pnfa/`. Checklist de correções em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md` (blocos A–D, com
+  arquivo:linha e valores corretos).
+- **Base no Zenodo (DOI):** `publicacao/zenodo/` — passo a passo em `COMO_PUBLICAR.md`; o pacote é montado com
+  `python publicacao/zenodo/montar_pacote.py` (saída em `publicacao/zenodo/saida/`, fora do git).
+
 ## Aplicação em combustíveis: estado (Sprint 3)
 - Piloto concluído (`docs/piloto/analise/`): partículas altas e finas são lineares, sem troca de modo e com bandas mais estreitas
   na faixa 1,36–1,46; nas grandes, a ressonância vai para o infravermelho próximo e sai da janela de 400–1200 nm.
