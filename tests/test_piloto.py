@@ -130,3 +130,10 @@ def test_planejar_adensamento_e_juntar(tmp_path):
         juntar_bases([a, b2])
     with pytest.raises(ValueError, match="repetidas"):
         juntar_bases([a, a.assign(sim_id=a["sim_id"] + "x")])
+    # mesma geometria em duas campanhas (índices complementares): continua uma só geometria
+    c = pd.read_csv(gerar_base(tmp_path / "z.csv", raios=[50], alturas=[130], niveis=[1.37, 1.39]))
+    c = c[(c.radius_nm == 50) & (c.height_nm == 130)].copy()
+    c["versao_config"] = "v2"; c["envelope_radius_nm"] = 80.0
+    c["env_label"] = "campanha_p2"; c["sim_id"] = c["sim_id"] + "_p2"
+    j = juntar_bases([a.assign(env_label="campanha_p1"), c])
+    assert j["env_label"].unique().tolist() == ["campanha_p1"] and j["n_top"].nunique() == 4

@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this dataset, please cite it as below."
+type: dataset
+title: "FDTD optical response of gold nanocylinders on silica in homogeneous media of refractive index 1.00-1.10 and 1.36-1.46"
+version: 1.0.0
+doi: 10.5281/zenodo.25503437
+date-released: 2026-12-21
+license: CC-BY-4.0
+authors:
+  - family-names: "Nascimento de Oliveira"
+    given-names: "Manoel Eric"
+    affiliation: "Universidade Federal do Ceará (UFC)"
+    orcid: "https://orcid.org/0000-0002-2870-8495"
+  - family-names: "Guimarães"
+    given-names: "Glendo de Freitas"
+    affiliation: "Universidade Federal do Ceará (UFC)"
+  - family-names: "Fernandes"
+    given-names: "Carlos Alexandre Rolim"
+    affiliation: "Universidade Federal do Ceará (UFC)"
+keywords:
+  - localized surface plasmon resonance
+  - gold nanocylinder
+  - FDTD
+  - Tidy3D
+  - refractive index sensing
+  - machine learning dataset
+  - ethanol-gasoline blends

@@ -14,3 +14,6 @@ simulacoes/*/sims/
 simulacoes/*/hdf5/
 simulacoes/*/csv/
 simulacoes/*/jobs/
+
+# pacote do Zenodo (montado a partir de dados/ e simulacoes/)
+publicacao/zenodo/saida/

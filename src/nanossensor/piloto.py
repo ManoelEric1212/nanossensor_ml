@@ -563,7 +563,12 @@ def planejar_adensamento(geometrias: list[tuple[float, float]], saida: Path, env
 
 
 def juntar_bases(bases: list[pd.DataFrame]) -> pd.DataFrame:
-    """Junta bases longas de campanhas compatíveis (mesma versão, malha, envelope, nº de λ); recusa se divergirem."""
+    """Junta bases longas de campanhas compatíveis (mesma versão, malha, envelope, nº de λ); recusa se divergirem.
+
+    Uma geometria simulada em mais de uma campanha (ex.: índices pares na parte 1 e ímpares na parte 2) precisa
+    ser uma só geometria para as divisões por grupo; como o ``geometry_id`` inclui o ``env_label``, cada (raio,
+    altura) recebe o rótulo da primeira base em que aparece. A origem de cada simulação continua na coluna ``estudo``.
+    """
     cols = [c for c in ["versao_config", "dl_particula_nm", "margem_pml_nm", "envelope_radius_nm", "envelope_height_nm"] if all(c in b for b in bases)]
     assinaturas = []
     for b in bases:
@@ -573,6 +578,9 @@ def juntar_bases(bases: list[pd.DataFrame]) -> pd.DataFrame:
     if any(a != assinaturas[0] for a in assinaturas[1:]):
         raise ValueError(f"Bases com configurações diferentes; não devem ser juntadas: {assinaturas}")
     df = pd.concat(bases, ignore_index=True)
+    if "env_label" in df:
+        rotulo = df.drop_duplicates(["radius_nm", "height_nm"]).set_index(["radius_nm", "height_nm"])["env_label"]
+        df["env_label"] = rotulo.reindex(pd.MultiIndex.from_frame(df[["radius_nm", "height_nm"]])).to_numpy()
     rep = df.groupby(["radius_nm", "height_nm", "n_top"])["sim_id"].nunique()
     if (rep > 1).any():
         raise ValueError(f"Condições repetidas entre as bases: {list(rep[rep > 1].index[:5])}")
