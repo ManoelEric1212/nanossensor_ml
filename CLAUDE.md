@@ -64,7 +64,7 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 ## Próximos passos (roteiro)
 1. Execução completa (10 divisões, 500 árvores, MLP 500 iter., GP).
 2. **Sinais mensuráveis:** implementado como seção 4.11 (ΔT, absorção, absorção+ΔT, extinção, extinção+ΔT; bruto e normalizado; três protocolos e robustez). Falta rodar com a base real.
-3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`) e as simulações Tidy3D pelo projeto (`simulacao.py`, comando `simular`; ver `docs/SIMULACAO.md` e a skill `nanossensor-simulacao`). **Feito até a campanha completa (297 simulações) e a seção 8.2 (H5 sustentada).** Próximos: publicar a base no Zenodo; revisar o artigo pelo checklist (A1 calibração clássica, A3 ruído na campanha, forma/inglês); opcionais: geometrias de 700–750 nm e bordas (h = 170, r = 80), querosene em diesel.
+3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`) e as simulações Tidy3D pelo projeto (`simulacao.py`, comando `simular`; ver `docs/SIMULACAO.md` e a skill `nanossensor-simulacao`). **Feito até a campanha completa (297 simulações) e a seção 8.2 (H5 sustentada).** Base publicada no Zenodo (DOI 10.5281/zenodo.25503437). Próximos: revisar o artigo pelo checklist (A1 calibração clássica, A3 ruído na campanha, forma/inglês); opcionais: geometrias de 700–750 nm e bordas (h = 170, r = 80), querosene em diesel.
 
 ## Estado dos resultados (rodada completo_v1, docs/resultados/completo_v1)
 - Direto: MLP (R² 0,9995 nos 4 sinais principais; ΔR 0,992).
@@ -112,8 +112,8 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
   (`juntar-bases` de `..._p1_total.csv` e `..._p2.csv`). Rodada oficial: `docs/resultados/completa_completo`
   (`config/combustivel_completa_completo.yaml`). Números principais: sensor calibrado 0,89 pp; geometria nova 3,26 pp;
   ambos 3,33 pp; mediana LOO no interior da região coberta 0,7 pp; aumento sintético até −28%.
-- **Base no Zenodo:** DOI reservado **10.5281/zenodo.25503437** (rascunho criado pelo autor; publicação pendente,
-  feita por ele). Pacote em `publicacao/zenodo/` (1.254 simulações), passo a passo em `COMO_PUBLICAR.md`. O link do
+- **Base no Zenodo:** **publicada** em 21/12/2026, DOI **10.5281/zenodo.25503437** (versão 1.0.0; arquivos
+  definitivos — correções só como nova versão no Zenodo). Ao publicar o artigo, acrescentar o DOI dele em *Related works*. Pacote em `publicacao/zenodo/` (1.254 simulações), passo a passo em `COMO_PUBLICAR.md`. O link do
   repositório de código **não** é divulgado (código "mediante solicitação"); **não há financiamento**.
 
 ## Aplicação em combustíveis: estado (Sprint 3)
