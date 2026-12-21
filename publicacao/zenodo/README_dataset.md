@@ -1,12 +1,11 @@
 # FDTD optical response of gold nanocylinders on silica (n = 1.00–1.10 and 1.36–1.46)
 
-Version 1.0.0 · License CC BY 4.0 · DOI: *(to be assigned by Zenodo)*
+Version 1.0.0 · License CC BY 4.0 · DOI: [10.5281/zenodo.25503437](https://doi.org/10.5281/zenodo.25503437)
 
 Authors: Manoel Eric Nascimento de Oliveira, Glendo de Freitas Guimarães, Carlos Alexandre Rolim Fernandes
 (Graduate Program in Electrical and Computer Engineering, PPGEEC, Universidade Federal do Ceará, Brazil).
 
-Related article: *(add the reference/DOI of the article once published)*.
-Code that produced and analysed the data: https://github.com/ManoelEric1212/nanossensor_ml
+Related article: in preparation (the reference will be added to the Zenodo record once published).
 
 ## Summary
 
@@ -40,14 +39,14 @@ set-ups (v1 → v2).
 
 | File | Config. | Simulations | Geometries | `n_top` levels | λ points | Rows |
 |---|---|---|---|---|---|---|
-| `data/v2_fuel_campaign.csv` | v2 | 162 | 27 | 6 (1.36, 1.38, …, 1.46) | 200 | 32,400 |
+| `data/v2_fuel_campaign.csv` | v2 | 297 | 27 | 11 (1.36, 1.37, …, 1.46) | 200 | 59,400 |
 | `data/v2_convergence_test.csv` | v2 | 7 | 2 | 1.10, 1.45 | 200 | 1,400 |
 | `data/v1_air_campaign.csv` | v1 | 908 | 88 | 11 (1.00, 1.01, …, 1.10) | 50 | 45,400 |
 | `data/v1_pilot_fuel_range.csv` | v1 | 36 | 4 | 9 (1.10; 1.36–1.46 incl. 1.41, 1.45) | 200 | 7,200 |
 | `data/v1_convergence_test.csv` | v1 | 6 | 1 | 1.00, 1.45 | 200 | 1,200 |
-| **Total** | | **1,119** | | | | **87,600** |
+| **Total** | | **1,254** | | | | **114,600** |
 
-87,600 rows × 5 signals = 438,000 signal values, plus 8 raw-flux columns per row.
+114,600 rows × 5 signals = 573,000 signal values, plus 8 raw-flux columns per row.
 
 Each simulation also needed a **background** run (same set-up, no particle). Background runs are not counted above and
 have no rows of their own: their fluxes are stored in the `raw_*_bg` columns of every row. When several simulations
@@ -57,7 +56,7 @@ share one background (the v2 campaign uses one per index), the same values repea
 
 | File | Content |
 |---|---|
-| `data/simulations_index.csv` | **Start here.** One row per simulation (1,119 rows): file, configuration, batch, subset, geometry, `n_top`, number of wavelengths, discrete extinction peak and maximum. |
+| `data/simulations_index.csv` | **Start here.** One row per simulation (1,254 rows): file, configuration, batch, subset, geometry, `n_top`, number of wavelengths, discrete extinction peak and maximum. |
 | `data/column_dictionary.csv` | Every column, its unit and its definition. |
 | `examples/quickstart.py` | Runnable example: load, inspect, build spectra matrices, split by geometry, locate the peak, plot. |
 | `simulation_definitions/<batch>/*.json` | Tidy3D `Simulation` of every task (v2 batches, pilot and v1 verification), plus `manifest.csv`. |
@@ -65,23 +64,26 @@ share one background (the v2 campaign uses one per index), the same values repea
 
 ### Geometry coverage
 
-**v2 fuel campaign** (number of simulations per geometry; every geometry has all 6 indices):
+**v2 fuel campaign** (number of simulations per geometry; every geometry has all 11 indices):
 
 | h \ r (nm) | 50 | 60 | 65 | 70 | 80 |
 |---|---|---|---|---|---|
-| 100 | 6 | 6 | – | 6 | – |
-| 105 | – | – | 6 | – | – |
-| 110 | – | 6 | – | 6 | – |
-| 115 | – | – | 6 | – | – |
-| 120 | 6 | – | – | 6 | – |
-| 130 | 6 | 6 | – | 6 | 6 |
-| 140 | 6 | 6 | – | 6 | 6 |
-| 150 | 6 | 6 | – | 6 | 6 |
-| 160 | 6 | 6 | – | 6 | – |
-| 170 | 6 | 6 | – | 6 | – |
+| 100 | 11 | 11 | – | 11 | – |
+| 105 | – | – | 11 | – | – |
+| 110 | – | 11 | – | 11 | – |
+| 115 | – | – | 11 | – | – |
+| 120 | 11 | – | – | 11 | – |
+| 130 | 11 | 11 | – | 11 | 11 |
+| 140 | 11 | 11 | – | 11 | 11 |
+| 150 | 11 | 11 | – | 11 | 11 |
+| 160 | 11 | 11 | – | 11 | – |
+| 170 | 11 | 11 | – | 11 | – |
 
 The geometries were selected for an extinction resonance in the visible across n = 1.36–1.46. The particles with
-r = 65 nm and h = 105/115 nm densify the low-height region.
+r = 70 nm and h = 100/110/120 nm and with r = 65 nm and h = 105/115 nm densify the low-height region (batch
+`adensamento`). The campaign was run in batches: `campanha_p1` (22 geometries) and `adensamento` (5 geometries) at the
+even indices 1.36, 1.38, …, 1.46, and `campanha_p2` (all 27 geometries) at the odd indices 1.37, 1.39, …, 1.45, with
+the same configuration and its own backgrounds.
 
 **v1 air campaign:** r = 50–150 nm and h = 100–170 nm, both in 10 nm steps (`subset`, see below). The external-test
 geometries include heights down to 40 nm.
@@ -107,7 +109,7 @@ ext = df.pivot_table(index="sim_id", columns="lambda_nm", values="sigma_ext_um2"
 
 `python examples/quickstart.py` runs a complete example (pandas and numpy; scikit-learn and matplotlib optional). It
 prints the coverage, trains an illustrative SVR on unseen geometries and plots the extinction of the 60 × 170 nm
-cylinder at the six indices (sensitivity ≈ 226 nm/RIU).
+cylinder at the eleven indices (sensitivity ≈ 227 nm/RIU).
 
 ## Physical system
 
@@ -139,8 +141,8 @@ index serves all geometries of a batch. Tidy3D 2.11.1.
 Convergence (60 × 170 nm, n = 1.45, reference 1 nm mesh): peak shift with the 2 nm mesh of 0.8 nm (extinction),
 1.2 nm (absorption), 0.4 nm (scattering), 0.5 nm (ΔT) and 3.5 nm (ΔR, the least converged signal). Doubling the
 distance to the PML changed the peaks by ≈ 0.1 nm. Residual incident field in the scattered-field region (non-uniform
-mesh at the TFSF faces): ratio of background to full scattered flux of 3.5 × 10⁻¹² on average (maximum 8.8 × 10⁻¹²) over
-the 162 campaign simulations.
+mesh at the TFSF faces): ratio of background to full scattered flux of 4.5 × 10⁻¹² on average (maximum 1.5 × 10⁻¹¹) over
+the 297 campaign simulations.
 
 **v1 (air campaign, pilot).** Fixed domain of 750 nm with 150 nm PML, fixed source and monitor boxes, 5 nm uniform mesh in
 x and y, automatic mesh in z. ΔR and ΔT are taken on planes spanning the whole domain. **v1 is not converged in absolute
@@ -162,14 +164,15 @@ v1 is internally consistent and suitable for machine-learning studies in which t
 ## Notes for users
 
 * **Crossing of the substrate index (physical effect).** The substrate index (1.449–1.470 in the band) lies inside the
-  fuel range. At `n_top` = 1.46 in the v2 campaign, and from 1.45 in the pilot, the upper medium becomes optically denser
-  than the substrate over most of the band. The dielectric environment of the particle then changes from "denser below"
-  to "denser above". Below the crossing, the signal amplitudes change by 1–3% per 0.02 step. Across it, they change by a
-  step (median over the 27 v2 geometries, relative to 1.44): +10% in the extinction maximum, +34% in the extinction beyond
-  1000 nm, +12% in scattering, and +7% in absorption, which reverses its decreasing trend. The resonance position stays
-  nearly linear in `n_top`. The effect appears with both numerical configurations (v1 and v2). Models that interpolate in
-  `n_top` near n ≈ 1.45 should take it into account: in the related work, the level next to the crossing (1.44) shows
-  about twice the error of the other interior levels.
+  fuel range. Between `n_top` = 1.44 and 1.45 the upper medium becomes optically denser than the substrate over most of
+  the band, and the dielectric environment of the particle changes from "denser below" to "denser above". Below and
+  above the crossing, the signal amplitudes change smoothly, by less than 2% per 0.01 step. Across it, they change by a
+  step (median over the 27 v2 geometries, 1.45 relative to 1.44): +10% in the extinction maximum, +34% in the mean
+  extinction beyond 1000 nm, +12% in scattering and +8% in absorption, which otherwise decreases with `n_top`. From 1.45
+  to 1.46 the smooth trend resumes. The resonance position stays nearly linear in `n_top`. The step falls between two
+  batches (1.44 in `campanha_p1`/`adensamento`, 1.45 in `campanha_p2`), but it is not a batch effect: the 1.43 → 1.44 and
+  1.45 → 1.46 steps also cross batches and are smooth. The pilot (v1) shows the same step at 1.45. Models that interpolate in `n_top` across n ≈ 1.445
+  should take it into account.
 * For large particles (pilot, r = 140 nm), the extinction resonance moves towards or beyond the 1200 nm window edge in the
   fuel range, and bands can exchange. `ext_peak_nm_discrete` may then mark a different band.
 
@@ -190,9 +193,8 @@ v1 is internally consistent and suitable for machine-learning studies in which t
 
 `simulation_definitions/<batch>/` holds one Tidy3D `Simulation` JSON per task (load with
 `tidy3d.Simulation.from_file`) and a `manifest.csv` linking each task to its geometry, index and background task.
-Definitions are given for the v2 batches (campanha_p1, adensamento, convergencia_v2) and the v1 pilot and verification
-batches. The v1 air campaign was generated in an earlier notebook. Its set-up is described above and reproduced in
-`simulacao.py` (function `montar_simulacao`) of the code repository.
+Definitions are given for the v2 batches (campanha_p1, adensamento, campanha_p2, convergencia_v2) and the v1 pilot and verification
+batches. The v1 air campaign was generated in an earlier notebook. Its set-up is described above.
 
 ## Integrity
 
@@ -201,9 +203,15 @@ batches. The v1 air campaign was generated in an earlier notebook. Its set-up is
 
 ## Citation
 
-Cite this dataset with its DOI (see `CITATION.cff`). When results depend on the method, please also cite the related
+Cite this dataset with its DOI (see `CITATION.cff`):
+
+> Nascimento de Oliveira, M. E., Guimarães, G. F., & Fernandes, C. A. R. (2026). *FDTD optical response of gold
+> nanocylinders on silica in homogeneous media of refractive index 1.00-1.10 and 1.36-1.46* (Version 1.0.0) [Data set].
+> Zenodo. https://doi.org/10.5281/zenodo.25503437
+
+When results depend on the method, please also cite the related
 article.
 
-## Funding and acknowledgements
+## Funding
 
-*(to be completed: funding agency and grant number)*
+This work received no specific funding.

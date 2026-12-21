@@ -11,17 +11,17 @@ Tudo o que é preciso está nesta pasta. Os dados não vão para o git: o pacote
 | `CITATION.cff` | Como citar (o GitHub e o Zenodo leem este formato). |
 | `LICENSE_dados.txt` | Licença CC BY 4.0. |
 
-## O pacote (versão 1.0.0, ≈ 7 MB)
+## O pacote (versão 1.0.0, ≈ 9 MB)
 
 Unidades: **simulação** = uma geometria num índice; **linha** = uma simulação num comprimento de onda (formato longo);
-os **5 sinais são colunas**. Total: 1.119 simulações = 87.600 linhas = 438.000 valores de sinal. As simulações de
+os **5 sinais são colunas**. Total: 1.254 simulações = 114.600 linhas = 573.000 valores de sinal. As simulações de
 referência (background) não contam como simulações: os fluxos delas estão nas colunas `raw_*_bg` de cada linha.
 
 ```
 au_nanocylinder_fdtd_v1.0.0/
   README.md, LICENSE.txt, CITATION.cff, CHECKSUMS.sha256
-  data/simulations_index.csv       1 linha por simulação (1.119): arquivo, config., lote, geometria, n, pico
-  data/v2_fuel_campaign.csv        162 sim. × 200 λ = 32.400 linhas; 27 geometrias; n 1,36–1,46 (v2, verificada)
+  data/simulations_index.csv       1 linha por simulação (1.254): arquivo, config., lote, geometria, n, pico
+  data/v2_fuel_campaign.csv        297 sim. × 200 λ = 59.400 linhas; 27 geometrias × 11 índices, n 1,36–1,46 passo 0,01 (v2, verificada)
   data/v2_convergence_test.csv     7 sim. × 200 λ = 1.400 linhas (malha, margem, ponte com a base do ar)
   data/v1_air_campaign.csv         908 sim. × 50 λ = 45.400 linhas (891 de modelagem); n 1,00–1,10 (v1)
   data/v1_pilot_fuel_range.csv     36 sim. × 200 λ = 7.200 linhas; 4 geometrias (v1)
@@ -36,8 +36,8 @@ Drive (`case_dir`, `metrics_path`) são removidos.
 
 ## Passo a passo
 
-1. **Converse com os orientadores** sobre a ordem dos autores do *dataset*, o vínculo com a UFC e o financiamento (preencher `grants`).
-2. **Preencha os TODO**: ORCID em `CITATION.cff` e `metadados_zenodo.json`; financiamento no fim do `README_dataset.md`.
+1. **Converse com os orientadores** sobre a ordem dos autores do *dataset*, e o vínculo com a UFC. (Sem financiamento: não há `grants`.)
+2. **Preencha os TODO**: ORCID em `CITATION.cff` e `metadados_zenodo.json` (o do autor já está; faltam os dos orientadores, se tiverem).
 3. **Monte o pacote** (na raiz do projeto):
    ```
    python publicacao/zenodo/montar_pacote.py
@@ -55,14 +55,14 @@ Drive (`case_dir`, `metrics_path`) são removidos.
 10. **Publish.**
 11. No artigo (`main.tex`, seção *Disponibilidade de dados e código*), troque o TODO por:
     > The FDTD dataset is openly available at Zenodo, https://doi.org/10.5281/zenodo.XXXXXXX, under CC BY 4.0.
-    > The code is available at https://github.com/ManoelEric1212/nanossensor_ml.
-12. (Opcional) **DOI para o código:** torne público o repositório `nanossensor_ml`, ligue-o no Zenodo (*GitHub* →
-    ativar o repositório) e crie uma *release* no GitHub. Cada release ganha um DOI. Antes disso, adicione uma licença
-    de código (ex.: MIT) ao repositório.
+    > The code is available from the corresponding author upon reasonable request.
+12. (Opcional, no futuro) **DOI para o código:** a decisão atual é não divulgar o repositório do código. Se um dia
+    ele for aberto, dá para ligá-lo no Zenodo e criar uma *release* no GitHub (cada release ganha um DOI) e então
+    acrescentar o link como *related identifier* numa nova versão dos metadados.
 
 ## Novas versões
 
-Se houver novas simulações (ex.: campanha parte 2), atualize as listas `BASES`/`LOTES` em `montar_pacote.py` e rode com
+Se houver novas simulações, atualize as listas `BASES`/`LOTES` em `montar_pacote.py` e rode com
 `--versao 1.1.0`. No Zenodo, use **New version** no registro existente. O DOI "conceitual" (todas as versões) continua o mesmo.
 
 ## Data paper (opcional)

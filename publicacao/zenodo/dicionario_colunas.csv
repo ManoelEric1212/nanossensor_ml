@@ -1,6 +1,6 @@
 column,unit,description
 config_version,-,"Numerical configuration of the FDTD set-up: v1 (fixed boxes, 5 nm in-plane mesh; not converged in absolute peak position) or v2 (particle-sized boxes, 2 nm local mesh, verified). See README."
-batch,-,"Simulation batch (campanha_p1, adensamento, piloto, piloto_complemento, air, convergence studies: malha, margem, ...)."
+batch,-,"Simulation batch (campanha_p1, adensamento, campanha_p2, piloto, piloto_complemento, air, convergence studies: malha, margem, ...)."
 subset,-,"Only in v1_air_campaign: modelling = geometry simulated at all 11 n_top levels; external_test = fewer levels; excluded = radius or height not recorded."
 sim_id,-,"Identifier of one simulation (one geometry at one n_top). Each simulation has one row per wavelength."
 task,-,"Task identifier; links the row to simulation_definitions/<batch>/<task>.json and manifest.csv (v2 and pilot batches)."

@@ -106,6 +106,10 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
 - **Artigo (PNFA):** está no repositório `ManoelEric1212/projeto-mestrado`, ramo `adiciona-artigo-formato`,
   `publication/paper_pnfa/`. Checklist de correções em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md` (blocos A–D, com
   arquivo:linha e valores corretos).
+- **Campanha parte 2 (índices ímpares 1,37…1,45, 27 geometrias = as 22 da p1 + as 5 do adensamento):** preparada e
+  validada em 21/12/2026 (`docs/campanha/campanha_p2_tarefas.csv`, `simulacoes/campanha_p2/`; 135 completas + 5
+  referências; ≈ 4,5 FC pelas estimativas do Tidy3D nos índices vizinhos). **Não enviada.** Depois de baixar: juntar com
+  `dataset_long_campanha_p1_total.csv`, rodar de novo 8.2/5.6/5.7 e só então publicar no Zenodo e corrigir os números do artigo.
 - **Base no Zenodo (DOI):** `publicacao/zenodo/` — passo a passo em `COMO_PUBLICAR.md`; o pacote é montado com
   `python publicacao/zenodo/montar_pacote.py` (saída em `publicacao/zenodo/saida/`, fora do git).
 

@@ -3,15 +3,14 @@ message: "If you use this dataset, please cite it as below."
 type: dataset
 title: "FDTD optical response of gold nanocylinders on silica in homogeneous media of refractive index 1.00-1.10 and 1.36-1.46"
 version: 1.0.0
-# TODO: preencher depois que o Zenodo gerar o DOI
-# doi: 10.5281/zenodo.XXXXXXX
-date-released: 2026-12-31  # TODO: data real da publicação
+doi: 10.5281/zenodo.25503437
+date-released: 2026-12-21
 license: CC-BY-4.0
 authors:
   - family-names: "Nascimento de Oliveira"
     given-names: "Manoel Eric"
     affiliation: "Universidade Federal do Ceará (UFC)"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"  # TODO
+    orcid: "https://orcid.org/0000-0002-2870-8495"
   - family-names: "Guimarães"
     given-names: "Glendo de Freitas"
     affiliation: "Universidade Federal do Ceará (UFC)"
@@ -26,4 +25,3 @@ keywords:
   - refractive index sensing
   - machine learning dataset
   - ethanol-gasoline blends
-repository-code: "https://github.com/ManoelEric1212/nanossensor_ml"

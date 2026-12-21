@@ -1,5 +1,5 @@
 {
-  "_comentario": "Metadados para o formulário do Zenodo (ou para .zenodo.json na integração com o GitHub). Preencher os TODO e apagar esta chave.",
+  "_comentario": "Metadados para o formulário do Zenodo. Preencher os TODO e apagar esta chave. Sem financiamento: o campo de grants fica vazio.",
   "upload_type": "dataset",
   "title": "FDTD optical response of gold nanocylinders on silica in homogeneous media of refractive index 1.00-1.10 and 1.36-1.46",
   "version": "1.0.0",
@@ -7,18 +7,18 @@
     {
       "name": "Nascimento de Oliveira, Manoel Eric",
       "affiliation": "Universidade Federal do Ceará",
-      "orcid": "TODO"
-    },
-    {
-      "name": "Guimarães, Glendo de Freitas",
-      "affiliation": "Universidade Federal do Ceará"
+      "orcid": "0000-0002-2870-8495"
     },
     {
       "name": "Fernandes, Carlos Alexandre Rolim",
       "affiliation": "Universidade Federal do Ceará"
+    },
+    {
+      "name": "Guimarães, Glendo de Freitas",
+      "affiliation": "Instituto Federal do Ceará"
     }
   ],
-  "description": "<p>1,119 three-dimensional FDTD simulations (Tidy3D) of a gold nanocylinder on a silica substrate in a homogeneous upper medium of refractive index n_top. One simulation is one geometry (radius, height) in one medium. Each simulation gives five spectra between 400 and 1200 nm: extinction, scattering and absorption cross-sections, differential transmission and differential reflection, plus the raw fluxes of the full and background simulations. The files are in long format (one row per simulation and wavelength, signals as columns): 87,600 rows in total.</p><p>Contents: (i) a verified fuel-range campaign (configuration v2): 162 simulations, 27 geometries, radius 50-80 nm, height 100-170 nm, n_top = 1.36-1.46, 200 wavelengths; (ii) an air-range campaign (configuration v1, not converged in absolute peak position): 908 simulations, of which 891 cover 81 geometries (radius 50-150 nm, height 100-170 nm) at all 11 levels n_top = 1.00-1.10, 50 wavelengths; (iii) pilot and convergence studies; (iv) an index with one row per simulation, a column dictionary, a runnable quick-start example and the Tidy3D simulation definitions (JSON).</p><p>The dataset was produced to train machine-learning models for plasmonic refractive-index sensing and the estimation of ethanol content in gasoline. See README.md for the definitions of the signals, the numerical configurations, notes and recommendations for use.</p>",
+  "description": "<p>1,254 three-dimensional FDTD simulations (Tidy3D) of a gold nanocylinder on a silica substrate in a homogeneous upper medium of refractive index n_top. One simulation is one geometry (radius, height) in one medium. Each simulation gives five spectra between 400 and 1200 nm: extinction, scattering and absorption cross-sections, differential transmission and differential reflection, plus the raw fluxes of the full and background simulations. The files are in long format (one row per simulation and wavelength, signals as columns): 114,600 rows in total.</p><p>Contents: (i) a verified fuel-range campaign (configuration v2): 297 simulations, 27 geometries, radius 50-80 nm, height 100-170 nm, all 11 levels n_top = 1.36-1.46 in steps of 0.01, 200 wavelengths; (ii) an air-range campaign (configuration v1, not converged in absolute peak position): 908 simulations, of which 891 cover 81 geometries (radius 50-150 nm, height 100-170 nm) at all 11 levels n_top = 1.00-1.10, 50 wavelengths; (iii) pilot and convergence studies; (iv) an index with one row per simulation, a column dictionary, a runnable quick-start example and the Tidy3D simulation definitions (JSON).</p><p>The dataset was produced to train machine-learning models for plasmonic refractive-index sensing and the estimation of ethanol content in gasoline. See README.md for the definitions of the signals, the numerical configurations, notes and recommendations for use.</p>",
   "access_right": "open",
   "license": "cc-by-4.0",
   "keywords": [
@@ -34,16 +34,10 @@
   "language": "eng",
   "related_identifiers": [
     {
-      "identifier": "https://github.com/ManoelEric1212/nanossensor_ml",
-      "relation": "isSupplementedBy",
-      "resource_type": "software"
-    },
-    {
       "identifier": "TODO: DOI do artigo, quando houver",
       "relation": "isSupplementTo",
       "resource_type": "publication-article"
     }
   ],
-  "grants": "TODO: agência de fomento e número do processo (se houver)",
   "notes": "Configuration v1 data must not be mixed with v2 data in one training set. Split by geometry for machine-learning evaluation."
 }

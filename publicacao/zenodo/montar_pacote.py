@@ -39,14 +39,14 @@ COLUNAS_REMOVER = ["case_dir", "metrics_path", "case_name", "malha_xy_nm", "fato
 
 # arquivo de origem -> (arquivo no pacote, versão da configuração, nº esperado de simulações ou None)
 BASES = {
-    "dataset_long_campanha_p1_total.csv": ("data/v2_fuel_campaign.csv", "v2", 162),
+    "dataset_long_campanha_completa.csv": ("data/v2_fuel_campaign.csv", "v2", 297),
     "dataset_long_convergencia_v2.csv": ("data/v2_convergence_test.csv", "v2", 7),
     "dataset_long_air.csv": ("data/v1_air_campaign.csv", "v1", None),
     "dataset_long_piloto_total.csv": ("data/v1_pilot_fuel_range.csv", "v1", 36),
     "dataset_long_verificacao.csv": ("data/v1_convergence_test.csv", "v1", 6),
 }
 # lotes de simulação cujas definições Tidy3D vão no pacote
-LOTES = ["campanha_p1", "adensamento", "convergencia_v2", "piloto", "piloto_complemento", "verificacao"]
+LOTES = ["campanha_p1", "adensamento", "campanha_p2", "convergencia_v2", "piloto", "piloto_complemento", "verificacao"]
 MANIFESTO_REMOVER = ["task_id", "status", "custo_estimado", "atualizado_em", "arquivo_resultado"]
 
 SINAIS = ["sigma_ext_um2", "sigma_scat_um2", "sigma_abs_um2", "delta_tran_um2", "delta_refl_um2"]
@@ -75,7 +75,7 @@ def preparar_base(origem: str, versao_cfg: str, esperado: int | None) -> pd.Data
     df.insert(0, "config_version", versao_cfg)
     if origem == "dataset_long_air.csv":
         df["subset"] = _subconjunto_ar(df).to_numpy()
-    if origem == "dataset_long_campanha_p1_total.csv":
+    if origem == "dataset_long_campanha_completa.csv":
         df["envelope_radius_nm"], df["envelope_height_nm"] = 80.0, 170.0
     # integridade
     res = (df["sigma_ext_um2"] - df["sigma_scat_um2"] - df["sigma_abs_um2"]).abs().max()
