@@ -64,7 +64,7 @@ Referência: o passo entre níveis é 0,01; errar sempre para o vizinho dá MAE 
 ## Próximos passos (roteiro)
 1. Execução completa (10 divisões, 500 árvores, MLP 500 iter., GP).
 2. **Sinais mensuráveis:** implementado como seção 4.11 (ΔT, absorção, absorção+ΔT, extinção, extinção+ΔT; bruto e normalizado; três protocolos e robustez). Falta rodar com a base real.
-3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`) e as simulações Tidy3D pelo projeto (`simulacao.py`, comando `simular`; ver `docs/SIMULACAO.md` e a skill `nanossensor-simulacao`).
+3. **Aplicação em combustíveis** (plano em sprints): verificação numérica (convergência, Mie) → piloto FDTD (3 geometrias, n 1,36–1,46) → decisão → campanha (~30 geometrias) → seções 8.x (composição, temperatura, incerteza, querosene em diesel) → H5. Já implementado: `combustivel.py`, `nanossensor viabilidade`, e o Sprint 2 (`piloto.py`, `ingestao.py`; comandos `planejar-piloto`, `ingerir`, `analisar-piloto`) e as simulações Tidy3D pelo projeto (`simulacao.py`, comando `simular`; ver `docs/SIMULACAO.md` e a skill `nanossensor-simulacao`). **Feito até a campanha completa (297 simulações) e a seção 8.2 (H5 sustentada).** Próximos: publicar a base no Zenodo; revisar o artigo pelo checklist (A1 calibração clássica, A3 ruído na campanha, forma/inglês); opcionais: geometrias de 700–750 nm e bordas (h = 170, r = 80), querosene em diesel.
 
 ## Estado dos resultados (rodada completo_v1, docs/resultados/completo_v1)
 - Direto: MLP (R² 0,9995 nos 4 sinais principais; ΔR 0,992).
@@ -103,15 +103,18 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
 - Testes com `pytest`, usando uma base sintética pequena com a mesma estrutura da real.
 
 ## Publicação: pendências (dez. 2026) — ler primeiro ao retomar
-- **Artigo (PNFA):** está no repositório `ManoelEric1212/projeto-mestrado`, ramo `adiciona-artigo-formato`,
-  `publication/paper_pnfa/`. Checklist de correções em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md` (blocos A–D, com
-  arquivo:linha e valores corretos).
-- **Campanha parte 2 (índices ímpares 1,37…1,45, 27 geometrias = as 22 da p1 + as 5 do adensamento):** preparada e
-  validada em 21/12/2026 (`docs/campanha/campanha_p2_tarefas.csv`, `simulacoes/campanha_p2/`; 135 completas + 5
-  referências; ≈ 4,5 FC pelas estimativas do Tidy3D nos índices vizinhos). **Não enviada.** Depois de baixar: juntar com
-  `dataset_long_campanha_p1_total.csv`, rodar de novo 8.2/5.6/5.7 e só então publicar no Zenodo e corrigir os números do artigo.
-- **Base no Zenodo (DOI):** `publicacao/zenodo/` — passo a passo em `COMO_PUBLICAR.md`; o pacote é montado com
-  `python publicacao/zenodo/montar_pacote.py` (saída em `publicacao/zenodo/saida/`, fora do git).
+- **Artigo (PNFA) e dissertação:** repositório `ManoelEric1212/projeto-mestrado`. Atualizados com a campanha completa
+  no ramo `atualiza-campanha-completa` (commit 2c6be57, enviado ao GitHub em 21/12/2026; criado a partir de
+  `adiciona-artigo-formato`; **sem PR nem merge**). Checklist em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md`.
+  O `main.pdf` do artigo não foi regenerado (falta `stfloats.sty` no MiKTeX local); o da dissertação foi.
+- **Campanha completa (concluída):** parte 1 + adensamento (índices pares) + parte 2 (ímpares 1,37…1,45) =
+  27 geometrias × 11 índices = 297 simulações. Base: `dados/dataset_long_campanha_completa.csv`
+  (`juntar-bases` de `..._p1_total.csv` e `..._p2.csv`). Rodada oficial: `docs/resultados/completa_completo`
+  (`config/combustivel_completa_completo.yaml`). Números principais: sensor calibrado 0,89 pp; geometria nova 3,26 pp;
+  ambos 3,33 pp; mediana LOO no interior da região coberta 0,7 pp; aumento sintético até −28%.
+- **Base no Zenodo:** DOI reservado **10.5281/zenodo.25503437** (rascunho criado pelo autor; publicação pendente,
+  feita por ele). Pacote em `publicacao/zenodo/` (1.254 simulações), passo a passo em `COMO_PUBLICAR.md`. O link do
+  repositório de código **não** é divulgado (código "mediante solicitação"); **não há financiamento**.
 
 ## Aplicação em combustíveis: estado (Sprint 3)
 - Piloto concluído (`docs/piloto/analise/`): partículas altas e finas são lineares, sem troca de modo e com bandas mais estreitas
@@ -126,8 +129,13 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
   encostada na borda; ΔR/ΔT dependem do domínio). Ver `docs/verificacao/RESULTADO_V1.md`. Conclusões de ML (H1–H4)
   seguem válidas; valores físicos absolutos têm incerteza numérica. A campanha dos combustíveis deve usar a **v2**,
   depois do teste `convergencia_v2`. Não misturar v1 e v2 numa mesma base de treino.
-- **Campanha parte 1 concluída** (v2, 22 geometrias × n 1,36…1,46 passo 0,02, 200 λ; 4,5 FC). Base local:
-  `dados/dataset_long_campanha_p1.csv`. Configs: `config/combustivel_p1_rapido.yaml` e `..._completo.yaml`.
+- **Campanha concluída** (v2, 200 λ): parte 1 (22 geometrias, índices pares; 4,5 FC), adensamento (5 geometrias,
+  pares; ≈ 1 FC) e parte 2 (27 geometrias, ímpares; ≈ 4,6 FC). Base completa: `dados/dataset_long_campanha_completa.csv`
+  (297 simulações, n 1,36…1,46 passo 0,01). Configs: `config/combustivel_completa_{rapido,completo}.yaml`.
+  As 13 geometrias de 700–750 nm não foram simuladas.
+- **Cruzamento do índice do substrato (físico, decisão do autor):** a amplitude dos sinais salta entre 1,44 e 1,45
+  (mediana: extinção +10%, espalhamento +12%, absorção +8%, cauda > 1000 nm +34%); fora disso varia < 2% por 0,01.
+  No sensor calibrado, 1,36, 1,44 e 1,46 têm erro ≈ 0,0016 RIU contra 0,0005–0,0009 nos outros níveis.
 - **Sprint 4:** seção 8.2 (`aplicacao.py`) converte índice → concentração de etanol (Nita, 20 °C) e reporta erro em pp
   (MAE, RMSE, p95, viés) nos três protocolos, com temperatura não compensada de 0,5 a 5 °C. Nova entrada `esp_ext_abs`
   (extinção + absorção, os sinais mais convergidos na v2).
