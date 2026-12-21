@@ -104,8 +104,8 @@ Para adicionar uma seção: criar `secao_X_Y(ctx)` no módulo da etapa, registra
 
 ## Publicação: pendências (dez. 2026) — ler primeiro ao retomar
 - **Artigo (PNFA) e dissertação:** repositório `ManoelEric1212/projeto-mestrado`. Atualizados com a campanha completa
-  no ramo `atualiza-campanha-completa` (commit 2c6be57, enviado ao GitHub em 21/12/2026; criado a partir de
-  `adiciona-artigo-formato`; **sem PR nem merge**). Checklist em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md`.
+  e integrados na `main` em 21/12/2026 (merge 8b06a44, que inclui `adiciona-artigo-formato` e
+  `atualiza-campanha-completa`). Artigo em `publication/paper_pnfa/`. Checklist em `docs/artigo/CHECKLIST_REVISAO_ARTIGO.md`.
   O `main.pdf` do artigo não foi regenerado (falta `stfloats.sty` no MiKTeX local); o da dissertação foi.
 - **Campanha completa (concluída):** parte 1 + adensamento (índices pares) + parte 2 (ímpares 1,37…1,45) =
   27 geometrias × 11 índices = 297 simulações. Base: `dados/dataset_long_campanha_completa.csv`
